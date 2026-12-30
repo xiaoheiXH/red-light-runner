@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 340" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#211e63"/><stop offset=".36" stop-color="#6347a2"/><stop offset=".66" stop-color="#ff928e"/><stop offset=".85" stop-color="#ffc988"/>
+    </linearGradient>
+    <linearGradient id="track" x2="0" y2="1">
+      <stop stop-color="#4f4294"/><stop offset="1" stop-color="#1c184b"/>
+    </linearGradient>
+    <path id="twinkle" fill="#fff7df" d="M0 -9Q1 -1 7 0Q1 1 0 9Q-1 1 -7 0Q-1 -1 0 -9"/>
+    <g id="house" fill="#362963"><path d="M-62 0V-37L-52 -32V-48L-38 -43L-35 -58Q0 -52 35 -58L38 -43L52 -48V-32L62 -37V0Z"/>
+      <path d="M-37 -44Q0 -37 37 -44" stroke="#f89f85" stroke-width="3" fill="none"/>
+      <path stroke="#ffc58c" stroke-width="5" d="M-22 -29v12m11 -12v12m11 -12v12m11 -12v12m11 -12v12"/>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0H720V340H0Z"/>
+  <g fill="#fff" opacity=".7"><circle cx="488" cy="35" r="2.4"/><circle cx="429" cy="123" r="2"/><circle cx="683" cy="115" r="2.5"/><circle cx="570" cy="82" r="2"/><circle cx="345" cy="70" r="2.4"/><circle cx="72" cy="69" r="2.3"/><circle cx="334" cy="155" r="2"/></g>
+  <use href="#twinkle" x="645" y="42"/><use href="#twinkle" x="479" y="91"/><use href="#twinkle" x="402" y="40"/>
+  <path d="M0 245L93 200L133 213L212 145L248 158L307 200L359 144L410 201L440 176L508 227L611 148L645 172L720 134V340H0" fill="#945592"/>
+  <path d="M0 230L60 172L125 209L164 196L278 236L381 188L405 211L507 171L550 215L633 191L681 225L720 180V340H0" fill="#564186"/>
+  <use href="#house" transform="translate(698 257)"/><use href="#house" transform="translate(377 248) scale(.8)"/>
+  <path d="M0 263L497 222L720 270V340H0Z" fill="url(#track)"/>
+  <path d="M78 340L487 225L195 340M376 340L497 225L422 340M709 340L529 224L720 313" fill="#9669c5" opacity=".52"/>
+  <path d="M720 277L552 224L720 290M0 291L459 225L0 273" fill="#ffc475"/>
+</svg>

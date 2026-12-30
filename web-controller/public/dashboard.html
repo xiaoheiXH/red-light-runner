@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#12161b">
+    <title>一二三木头人 · 动作联调台</title>
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body class="dashboard-page" data-run-state="idle">
+    <header class="dashboard-topbar">
+      <a class="dashboard-brand" href="/dashboard.html">
+        <span class="brand-signal" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>
+          <strong>一二三木头人</strong>
+          <small>RUN MOTION · LAN LAB</small>
+        </span>
+      </a>
+      <div class="dashboard-top-actions">
+        <span class="mode-chip">技术验证 · v0.1</span>
+        <div class="connection-pill" id="dashboard-connection" data-state="warn">
+          <i class="status-dot"></i>
+          <span id="dashboard-connection-label">正在连接</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="dashboard-shell">
+      <section class="dashboard-hero">
+        <div class="dashboard-hero-copy">
+          <span class="eyebrow">PHONE SENSOR / LIVE STATE</span>
+          <h1 id="dashboard-title">等待手机连接</h1>
+          <p id="dashboard-description">
+            扫描右侧二维码，在手机上完成本地证书设置。手机只发送检测结果和必要摘要，不发送原始传感器数据流。
+          </p>
+          <div class="dashboard-actions">
+            <a class="primary-button compact" id="open-setup" href="/setup.html">手机设置页</a>
+            <a class="secondary-button compact" id="open-phone" href="/phone.html">打开检测页</a>
+            <button class="secondary-button compact" id="copy-phone" type="button">复制手机地址</button>
+          </div>
+        </div>
+        <div class="qr-column">
+          <div class="qr-frame" id="dashboard-qr-frame">
+            <img id="dashboard-qr" src="/api/qr.svg?target=setup" width="220" height="220" alt="手机扫描进入证书设置页">
+          </div>
+          <span class="qr-caption">手机扫码 · 自动使用当前 WLAN 地址</span>
+          <code id="phone-url">正在获取局域网地址…</code>
+        </div>
+      </section>
+
+      <section class="status-grid">
+        <article class="status-card main-state-card">
+          <div class="card-label-row">
+            <span class="card-label">当前动作状态</span>
+            <span class="state-code" id="dashboard-state-code">IDLE</span>
+          </div>
+          <strong class="hero-state-value" id="dashboard-state-value">等待开跑</strong>
+          <p id="dashboard-state-hint">手机完成校准后，这里会实时显示“跑步中”或“已停止”。</p>
+          <div class="state-track">
+            <span class="track-node">校准</span>
+            <i></i>
+            <span class="track-node">跑步</span>
+            <i></i>
+            <span class="track-node">停止</span>
+          </div>
+        </article>
+
+        <article class="status-card metric-card">
+          <div class="card-label-row">
+            <span class="card-label">跑步置信度</span>
+            <span class="metric-tag">0—100%</span>
+          </div>
+          <strong class="metric-value" id="dashboard-confidence">0%</strong>
+          <progress id="dashboard-confidence-bar" max="100" value="0">0%</progress>
+          <p>周期相关性、加速度和角速度的综合评分。</p>
+        </article>
+
+        <article class="status-card metric-card">
+          <div class="card-label-row">
+            <span class="card-label">摆臂频率</span>
+            <span class="metric-tag">CADENCE</span>
+          </div>
+          <strong class="metric-value" id="dashboard-cadence">0.00 <small>Hz</small></strong>
+          <p>滑动窗口内最稳定的运动周期。</p>
+        </article>
+
+        <article class="status-card metric-card">
+          <div class="card-label-row">
+            <span class="card-label">停止判定</span>
+            <span class="metric-tag">STILL</span>
+          </div>
+          <strong class="metric-value" id="dashboard-still">--</strong>
+          <p id="dashboard-stop-reason">连续静止达到阈值后判定停止。</p>
+        </article>
+      </section>
+
+      <section class="connection-layout">
+        <article class="info-card setup-steps">
+          <div class="section-heading">
+            <div>
+              <span class="eyebrow">QUICK START</span>
+              <h2>手机首次连接</h2>
+            </div>
+            <span class="step-badge">3 STEPS</span>
+          </div>
+          <ol>
+            <li><b>扫码</b><span>打开手机证书设置页。</span></li>
+            <li><b>安装并信任</b><span>下载本地 CA，按系统提示启用完全信任。</span></li>
+            <li><b>开始检测</b><span>横握手机，校准后持续摆臂。</span></li>
+          </ol>
+        </article>
+
+        <article class="info-card network-card">
+          <div class="section-heading">
+            <div>
+              <span class="eyebrow">LOCAL NETWORK</span>
+              <h2>连接状态</h2>
+            </div>
+            <span class="live-indicator" id="live-indicator">监听中</span>
+          </div>
+          <dl>
+            <div><dt>手机连接</dt><dd id="phone-count">0</dd></div>
+            <div><dt>最后数据</dt><dd id="last-packet">尚无</dd></div>
+            <div><dt>WLAN 接口</dt><dd id="lan-interface">检测中</dd></div>
+            <div><dt>数据内容</dt><dd>动作摘要</dd></div>
+          </dl>
+        </article>
+
+        <article class="info-card certificate-card">
+          <div class="section-heading">
+            <div>
+              <span class="eyebrow">TRUST ANCHOR</span>
+              <h2>本地 CA 指纹</h2>
+            </div>
+          </div>
+          <code id="ca-fingerprint">正在读取…</code>
+          <p>固定 CA 只用于当前局域网。服务器证书会根据当前 WLAN IP 自动续签。</p>
+        </article>
+      </section>
+    </main>
+
+    <div class="toast" id="toast" role="status" hidden></div>
+    <script type="module" src="/dashboard.js"></script>
+  </body>
+</html>

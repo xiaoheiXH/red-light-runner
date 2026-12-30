@@ -1,0 +1,8 @@
+Audio in this repository
+========================
+
+Lantern Sprint (lantern_sprint.mp3) is an original instrumental generated with Sound for this project.
+The button, spring, rolling barrel, breaking toy and finish-line crowd effects were edited from Sound recordings made for this game.
+
+phase_warning_single_beep.wav is a standalone 180 ms synthesized signal for the public source edition.
+The previous reference track and the original third-party warning sample are not included.

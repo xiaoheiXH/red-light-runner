@@ -1,0 +1,410 @@
+[gd_scene load_steps=21 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/RaceHUD.tscn" id="15_race"]
+[ext_resource type="Script" path="res://scripts/Results.gd" id="16_results"]
+[ext_resource type="Script" path="res://scripts/Main.gd" id="1_main"]
+[ext_resource type="PackedScene" path="res://scenes/LobbyHome.tscn" id="14_lobby"]
+[ext_resource type="Script" path="res://scripts/Course.gd" id="2_course"]
+[ext_resource type="Texture2D" path="res://assets/vendor/kenney/ui/panels/blue_panel.png" id="4_blue"]
+[ext_resource type="Texture2D" path="res://assets/vendor/kenney/ui/panels/yellow_panel.png" id="5_yellow"]
+[ext_resource type="Texture2D" path="res://assets/vendor/kenney/ui/panels/green_panel.png" id="6_green"]
+[ext_resource type="Texture2D" path="res://assets/vendor/kenney/ui/panels/grey_panel.png" id="7_grey"]
+[ext_resource type="Texture2D" path="res://assets/vendor/kenney/ui/panels/red_panel.png" id="8_red"]
+[ext_resource type="Shader" path="res://shaders/day_sky.gdshader" id="13_sky"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_day_sky"]
+shader = ExtResource("13_sky")
+
+[sub_resource type="Sky" id="Sky_day"]
+sky_material = SubResource("ShaderMaterial_day_sky")
+
+[sub_resource type="Environment" id="Environment_main"]
+background_mode = 2
+sky = SubResource("Sky_day")
+background_energy_multiplier = 1.0
+ambient_light_source = 2
+ambient_light_color = Color(0.57, 0.63, 0.96, 1)
+ambient_light_energy = 0.47
+reflected_light_source = 1
+tonemap_mode = 0
+glow_enabled = true
+glow_intensity = 0.42
+glow_bloom = 0.08
+fog_enabled = false
+fog_light_color = Color(0.48, 0.72, 0.95, 1)
+fog_light_energy = 0.12
+fog_density = 0.002
+
+[sub_resource type="StyleBoxTexture" id="Style_lobby"]
+texture = ExtResource("6_green")
+texture_margin_left = 28.0
+texture_margin_top = 22.0
+texture_margin_right = 28.0
+texture_margin_bottom = 34.0
+
+[sub_resource type="StyleBoxTexture" id="Style_home_blue"]
+texture = ExtResource("4_blue")
+texture_margin_left = 28.0
+texture_margin_top = 22.0
+texture_margin_right = 28.0
+texture_margin_bottom = 34.0
+
+[sub_resource type="StyleBoxTexture" id="Style_home_red"]
+texture = ExtResource("8_red")
+texture_margin_left = 28.0
+texture_margin_top = 22.0
+texture_margin_right = 28.0
+texture_margin_bottom = 34.0
+
+[sub_resource type="StyleBoxTexture" id="Style_home_yellow"]
+texture = ExtResource("5_yellow")
+texture_margin_left = 28.0
+texture_margin_top = 22.0
+texture_margin_right = 28.0
+texture_margin_bottom = 34.0
+
+[sub_resource type="StyleBoxTexture" id="Style_home_grey"]
+texture = ExtResource("7_grey")
+texture_margin_left = 28.0
+texture_margin_top = 22.0
+texture_margin_right = 28.0
+texture_margin_bottom = 34.0
+
+[sub_resource type="StyleBoxFlat" id="Style_settings"]
+bg_color = Color(0.095, 0.11, 0.27, 0.98)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 5
+border_color = Color(0.56, 0.79, 1, 1)
+corner_radius_top_left = 24
+corner_radius_top_right = 24
+corner_radius_bottom_right = 24
+corner_radius_bottom_left = 24
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1_main")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_main")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-58, -31, 0)
+light_color = Color(1, 0.85, 0.71, 1)
+light_energy = 0.79
+shadow_enabled = true
+shadow_blur = 1.8
+directional_shadow_max_distance = 60.0
+
+[node name="Course" type="Node3D" parent="."]
+script = ExtResource("2_course")
+
+[node name="Runners" type="Node3D" parent="."]
+
+[node name="Camera3D" type="Camera3D" parent="."]
+position = Vector3(0, 33, 29)
+current = true
+fov = 51.0
+near = 0.2
+far = 120.0
+
+[node name="HUD" type="CanvasLayer" parent="."]
+layer = 10
+
+[node name="Root" type="Control" parent="HUD"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="GameBackdrop" parent="HUD/Root" instance=ExtResource("15_race")]
+visible = false
+layout_mode = 1
+
+[node name="LobbyPanel" type="Control" parent="HUD"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 1
+
+[node name="Home" parent="HUD/LobbyPanel" instance=ExtResource("14_lobby")]
+layout_mode = 1
+
+[node name="SettingsShade" type="ColorRect" parent="HUD/LobbyPanel"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.04, 0.05, 0.15, 0.78)
+
+[node name="SettingsPanel" type="PanelContainer" parent="HUD/LobbyPanel"]
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -350.0
+offset_top = -320.0
+offset_right = 350.0
+offset_bottom = 320.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("Style_settings")
+
+[node name="SettingsMargin" type="MarginContainer" parent="HUD/LobbyPanel/SettingsPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 36
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 36
+theme_override_constants/margin_bottom = 18
+
+[node name="SettingsLayout" type="VBoxContainer" parent="HUD/LobbyPanel/SettingsPanel/SettingsMargin"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="SettingsTitle" type="Label" parent="HUD/LobbyPanel/SettingsPanel/SettingsMargin/SettingsLayout"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.98, 0.9, 1)
+theme_override_colors/font_outline_color = Color(0.24, 0.16, 0.03, 0.5)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 36
+text = "设置"
+horizontal_alignment = 1
+
+[node name="EffectsVolumeRow" type="HBoxContainer" parent="HUD/LobbyPanel/SettingsPanel/SettingsMargin/SettingsLayout"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="Label" type="Label" parent="HUD/LobbyPanel/SettingsPanel/SettingsMargin/SettingsLayout/EffectsVolumeRow"]
+custom_minimum_size = Vector2(180, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.98, 0.9, 1)
+theme_override_colors/font_outline_color = Color(0.24, 0.16, 0.03, 0.72)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 19
+text = "音效大小"
+vertical_alignment = 1
+
+[node name="EffectsVolumeSlider" type="HSlider" parent="HUD/LobbyPanel/SettingsPanel/SettingsMargin/SettingsLayout/EffectsVolumeRow"]
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+max_value = 100.0
+step = 1.0
+value = 80.0
+
+[node name="EffectsVolumeValue" type="Label" parent="HUD/LobbyPanel/SettingsPanel/SettingsMargin/SettingsLayout/EffectsVolumeRow"]
+custom_minimum_size = Vector2(64, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.98, 0.9, 1)
+theme_override_colors/font_outline_color = Color(0.24, 0.16, 0.03, 0.72)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 18
+text = "80%"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="MusicVolumeRow" type="HBoxContainer" parent="HUD/LobbyPanel/SettingsPanel/SettingsMargin/SettingsLayout"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="Label" type="Label" parent="HUD/LobbyPanel/SettingsPanel/SettingsMargin/SettingsLayout/MusicVolumeRow"]
+custom_minimum_size = Vector2(180, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.98, 0.9, 1)
+theme_override_colors/font_outline_color = Color(0.24, 0.16, 0.03, 0.72)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 19
+text = "音乐大小"
+vertical_alignment = 1
+
+[node name="MusicVolumeSlider" type="HSlider" parent="HUD/LobbyPanel/SettingsPanel/SettingsMargin/SettingsLayout/MusicVolumeRow"]
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+max_value = 100.0
+step = 1.0
+value = 55.0
+
+[node name="MusicVolumeValue" type="Label" parent="HUD/LobbyPanel/SettingsPanel/SettingsMargin/SettingsLayout/MusicVolumeRow"]
+custom_minimum_size = Vector2(64, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.98, 0.9, 1)
+theme_override_colors/font_outline_color = Color(0.24, 0.16, 0.03, 0.72)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 18
+text = "55%"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="ItemModeButton" type="Button" parent="HUD/LobbyPanel/SettingsPanel/SettingsMargin/SettingsLayout"]
+custom_minimum_size = Vector2(0, 52)
+layout_mode = 2
+focus_mode = 0
+theme_override_colors/font_color = Color(0.07, 0.12, 0.15, 1)
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("Style_home_yellow")
+theme_override_styles/hover = SubResource("Style_lobby")
+theme_override_styles/pressed = SubResource("Style_home_red")
+text = "道具模式：关闭"
+
+[node name="FullscreenButton" type="Button" parent="HUD/LobbyPanel/SettingsPanel/SettingsMargin/SettingsLayout"]
+custom_minimum_size = Vector2(0, 52)
+layout_mode = 2
+focus_mode = 0
+theme_override_colors/font_color = Color(0.07, 0.12, 0.15, 1)
+theme_override_font_sizes/font_size = 21
+theme_override_styles/normal = SubResource("Style_lobby")
+theme_override_styles/hover = SubResource("Style_home_blue")
+theme_override_styles/pressed = SubResource("Style_home_red")
+text = "全屏显示"
+
+[node name="PhaseCaptionButton" type="Button" parent="HUD/LobbyPanel/SettingsPanel/SettingsMargin/SettingsLayout"]
+custom_minimum_size = Vector2(0, 52)
+layout_mode = 2
+focus_mode = 0
+theme_override_colors/font_color = Color(0.07, 0.12, 0.15, 1)
+theme_override_font_sizes/font_size = 21
+theme_override_styles/normal = SubResource("Style_home_grey")
+theme_override_styles/hover = SubResource("Style_home_blue")
+theme_override_styles/pressed = SubResource("Style_home_yellow")
+text = "红绿灯字幕框：显示"
+
+[node name="BottomProgressButton" type="Button" parent="HUD/LobbyPanel/SettingsPanel/SettingsMargin/SettingsLayout"]
+custom_minimum_size = Vector2(0, 52)
+layout_mode = 2
+focus_mode = 0
+theme_override_colors/font_color = Color(0.07, 0.12, 0.15, 1)
+theme_override_font_sizes/font_size = 21
+theme_override_styles/normal = SubResource("Style_lobby")
+theme_override_styles/hover = SubResource("Style_home_blue")
+theme_override_styles/pressed = SubResource("Style_home_red")
+text = "底部进度面板：显示"
+
+[node name="SettingsBackButton" type="Button" parent="HUD/LobbyPanel/SettingsPanel/SettingsMargin/SettingsLayout"]
+custom_minimum_size = Vector2(0, 52)
+layout_mode = 2
+focus_mode = 0
+theme_override_colors/font_color = Color(0.07, 0.12, 0.15, 1)
+theme_override_font_sizes/font_size = 21
+theme_override_styles/normal = SubResource("Style_home_grey")
+theme_override_styles/hover = SubResource("Style_home_blue")
+theme_override_styles/pressed = SubResource("Style_home_yellow")
+text = "返回主页"
+
+[node name="ResultToast" type="Control" parent="HUD/Root"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("16_results")
+
+[node name="Again" type="Button" parent="HUD/Root/ResultToast"]
+offset_right = 240.0
+offset_bottom = 54.0
+text = "再来一局  SPACE"
+
+[node name="Leave" type="Button" parent="HUD/Root/ResultToast"]
+offset_right = 205.0
+offset_bottom = 54.0
+text = "返回大厅"
+
+[node name="PausePanel" type="PanelContainer" parent="HUD/Root"]
+visible = false
+layout_mode = 0
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -300.0
+offset_top = -116.0
+offset_right = 300.0
+offset_bottom = 116.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("Style_settings")
+
+[node name="PauseMargin" type="MarginContainer" parent="HUD/Root/PausePanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 26
+theme_override_constants/margin_top = 20
+theme_override_constants/margin_right = 26
+theme_override_constants/margin_bottom = 28
+
+[node name="PauseLayout" type="VBoxContainer" parent="HUD/Root/PausePanel/PauseMargin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Title" type="Label" parent="HUD/Root/PausePanel/PauseMargin/PauseLayout"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.98, 0.9, 1)
+theme_override_colors/font_outline_color = Color(0.28, 0.08, 0.12, 0.52)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 34
+text = "游戏暂停"
+horizontal_alignment = 1
+
+[node name="Hint" type="Label" parent="HUD/Root/PausePanel/PauseMargin/PauseLayout"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.9, 0.84, 1)
+theme_override_font_sizes/font_size = 15
+text = "ESC 或 P 继续游戏"
+horizontal_alignment = 1
+
+[node name="ButtonRow" type="HBoxContainer" parent="HUD/Root/PausePanel/PauseMargin/PauseLayout"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="ResumeButton" type="Button" parent="HUD/Root/PausePanel/PauseMargin/PauseLayout/ButtonRow"]
+custom_minimum_size = Vector2(0, 70)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+theme_override_colors/font_color = Color(0.07, 0.12, 0.15, 1)
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("Style_lobby")
+theme_override_styles/hover = SubResource("Style_home_blue")
+theme_override_styles/pressed = SubResource("Style_home_yellow")
+text = "继续游戏"
+
+[node name="PauseSettingsButton" type="Button" parent="HUD/Root/PausePanel/PauseMargin/PauseLayout/ButtonRow"]
+custom_minimum_size = Vector2(0, 70)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+theme_override_colors/font_color = Color(0.07, 0.12, 0.15, 1)
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("Style_home_yellow")
+theme_override_styles/hover = SubResource("Style_lobby")
+theme_override_styles/pressed = SubResource("Style_home_blue")
+text = "设置"
+
+[node name="ReturnMenuButton" type="Button" parent="HUD/Root/PausePanel/PauseMargin/PauseLayout/ButtonRow"]
+custom_minimum_size = Vector2(0, 70)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+theme_override_colors/font_color = Color(0.07, 0.12, 0.15, 1)
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("Style_home_grey")
+theme_override_styles/hover = SubResource("Style_home_blue")
+theme_override_styles/pressed = SubResource("Style_home_yellow")
+text = "回到菜单"

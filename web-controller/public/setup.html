@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#211e63">
+    <title>一二三木头人 · 手机证书设置</title>
+    <link rel="stylesheet" href="/mobile.css">
+    <link rel="stylesheet" href="/setup.css">
+  </head>
+  <body class="setup-page">
+    <main class="setup-shell">
+      <div class="welcome">
+        <header class="race-scene">
+          <img class="wordmark" src="/game-title.svg" alt="一二三木头人">
+          <h1>连接手机手柄</h1>
+          <p><i class="checkers" aria-hidden="true"></i>福州玩具运动会</p>
+          <div class="mascot" aria-hidden="true"><img src="/runner-0.png" alt=""></div>
+        </header>
+        <section class="connect" aria-label="手机连接">
+          <div class="setup-progress" aria-label="手机连接进度">
+            <article id="step-download" data-state="waiting">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+              <b>下载证书</b>
+              <small id="download-status">尚未下载</small>
+            </article>
+            <article id="step-trust" data-state="waiting">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5ZM8.5 11l2.5 2.5 5-5"/></svg>
+              <b>安装并启用信任</b>
+              <small id="trust-status">等待系统安装</small>
+            </article>
+            <article id="step-connect" data-state="waiting">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 12h4m-2-2v4m7-1h.1m2-3h.1"/></svg>
+              <b>打开检测页</b>
+              <small id="connect-status">等待打开</small>
+            </article>
+          </div>
+          <div class="intro">
+            <h2>让手机信任这台电脑</h2>
+            <p>手机传感器要求可信 HTTPS。首次使用时安装一次本地 CA，之后只需打开检测页，不需要安装 App。</p>
+            <p>请只安装这台电脑生成的 <b>Red Light Runner Local CA</b>。如果之前连接的是其他电脑，请先核对当前证书。</p>
+          </div>
+          <div class="process-result" id="process-result" data-state="waiting" role="status">
+            <strong id="process-result-title">请从第 1 步开始</strong>
+            <p id="process-result-detail">下载证书后，页面会继续提示对应手机系统的安装和信任步骤。</p>
+            <a href="#install-title">查看安装步骤 ↓</a>
+          </div>
+          <div class="setup-actions">
+            <a class="primary-button" id="download-ca" href="/ca.cer" download>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+              1. 下载本地证书
+            </a>
+            <a class="secondary-button" id="open-phone" href="/go">
+              2. 打开检测页
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg>
+            </a>
+          </div>
+          <p class="setup-current" id="phone-address">正在获取当前局域网地址…</p>
+        </section>
+      </div>
+      <div class="help">
+        <section class="instructions" aria-labelledby="install-title">
+          <h2 id="install-title" tabindex="-1">安装后还需要启用信任</h2>
+          <div class="platform-switch" role="group" aria-label="选择手机系统">
+            <button type="button" id="ios-tab" aria-controls="ios-card" aria-pressed="true">iPhone / iPad</button>
+            <button type="button" id="android-tab" aria-controls="android-card" aria-pressed="false">Android</button>
+          </div>
+          <p id="platform-result">检测到手机系统后，这里会显示推荐操作。</p>
+          <article class="platform-card" id="ios-card" aria-labelledby="ios-tab" data-platform="ios">
+            <div class="platform-card-heading">
+              <h3>iPhone / iPad</h3>
+              <span id="ios-card-badge">Safari</span>
+            </div>
+            <ol>
+              <li><b>下载：</b>使用 Safari，不要使用微信内置浏览器。点击下载后选择“允许”。</li>
+              <li><b>安装：</b>打开“设置”，进入“已下载描述文件”，选择 Red Light Runner Local CA 并安装。</li>
+              <li><b>信任：</b>进入“设置 → 通用 → 关于本机 → 证书信任设置”。</li>
+              <li><b>完成：</b>为“Red Light Runner Local CA”开启完全信任，然后回到本页点击第 2 步。</li>
+            </ol>
+          </article>
+          <article class="platform-card" id="android-card" aria-labelledby="android-tab" data-platform="android">
+            <div class="platform-card-heading">
+              <h3>Android</h3>
+              <span id="android-card-badge">Chrome / Edge</span>
+            </div>
+            <ol>
+              <li><b>下载：</b>使用 Chrome、Edge 或系统浏览器打开本页并下载 <code>red-light-runner-ca.cer</code>。</li>
+              <li><b>安装：</b>打开“设置 → 安全 → 加密与凭据 → 安装证书 → CA 证书”。</li>
+              <li><b>选择：</b>在“下载”目录选择 <code>red-light-runner-ca.cer</code>；部分品牌要求先设置锁屏密码。</li>
+              <li><b>完成：</b>确认安装后返回浏览器，点击本页第 2 步；若显示“已安装”，也可以直接打开检测页。</li>
+            </ol>
+          </article>
+          <button class="primary-button" id="confirm-trust" type="button" disabled>我已完成安装并启用信任</button>
+        </section>
+        <details class="trust-card">
+          <summary>核对本地 CA 指纹</summary>
+          <p>只安装由当前电脑生成的证书。若需要排查连接问题，请核对以下 SHA-256 指纹。</p>
+          <code id="ca-fingerprint">正在读取…</code>
+        </details>
+        <footer>
+          <span>局域网内使用 · 不经过公网或云服务器</span>
+          <span>LOCAL HTTP · 仅证书引导 · <span id="interface-name">WLAN</span></span>
+        </footer>
+      </div>
+    </main>
+    <div class="toast" id="toast" role="status" hidden></div>
+    <script type="module" src="/setup.js"></script>
+  </body>
+</html>

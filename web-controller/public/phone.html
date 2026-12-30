@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#151439">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>一二三木头人 · 手机动作检测</title>
+    <link rel="stylesheet" href="/mobile.css">
+    <link rel="stylesheet" href="/phone.css">
+  </head>
+  <body class="phone-page" data-run-state="idle">
+    <div class="phone-shell">
+      <header class="phone-topbar">
+        <img class="game-title" src="/game-title.svg" alt="一二三木头人 · 动作检测">
+        <div class="player-chip" id="player-chip" data-state="joined" role="status">
+          <i></i><span id="player-chip-label">等待分配赛道</span>
+        </div>
+        <div class="connection" id="phone-connection" data-state="warn" role="status">
+          <i></i><span id="phone-connection-label">正在连接</span>
+        </div>
+        <button id="fullscreen-button" type="button">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg>全屏
+        </button>
+      </header>
+
+      <main class="phone-main">
+        <section class="phone-live" id="live-card" aria-labelledby="state-title">
+          <div class="race-scene">
+            <div class="mascot" aria-hidden="true"><img id="runner" src="/runner-0.png" alt=""></div>
+            <div class="join-result" id="join-result" role="status" hidden>
+              <strong id="join-result-label">P1 连接成功</strong>
+              <span>已分配赛道，请继续校准</span>
+            </div>
+            <div class="motion-state">
+              <span id="state-code">IDLE / 等待校准</span>
+              <h1 id="state-title" aria-live="polite">准备开始</h1>
+            </div>
+            <progress id="calibration-progress" max="1" value="0" aria-label="静止校准进度"></progress>
+          </div>
+          <div class="controls">
+            <p id="state-description">用正式跑步时持机的手横握手机，屏幕面向自己，手肘自然弯曲。点击后保持同一握法不动约 1.2 秒。</p>
+            <div class="security-warning" id="secure-warning" role="alert" hidden>
+              此页面不是可信 HTTPS，体感传感器将无法工作。请从证书设置页重新打开。
+            </div>
+            <div class="posture" aria-label="校准握持姿势">
+              <span>
+                <svg class="icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M6 14V8a2 2 0 0 1 4 0v7V5a2 2 0 0 1 4 0v9-8a2 2 0 0 1 4 0v9-6a2 2 0 0 1 4 0v10l3-4a2.2 2.2 0 0 1 4 2l-6 9q-2 3-5 3h-5q-7 0-7-8z"/></svg>
+                <b>握</b>保持同一只手
+              </span>
+              <span>
+                <svg class="icon" viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="7" width="28" height="18" rx="4"/><path d="M25 14v4M7 16q6-9 13 0-7 9-13 0Z"/><circle cx="13.5" cy="16" r="1.5"/></svg>
+                <b>看</b>横屏朝自己
+              </span>
+              <span>
+                <svg class="icon" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="18" r="11"/><path d="M16 12v6l5 2M13 3h6m-3 0v4m8 3 2-2"/></svg>
+                <b>稳</b>屈肘置胸前
+              </span>
+            </div>
+            <button class="primary-button" id="calibrate-button" type="button">校准并开始检测</button>
+          </div>
+        </section>
+        <section class="guide" aria-labelledby="guide-title">
+          <div class="guide-heading">
+            <h2 id="guide-title">看电脑信号灯</h2>
+            <button id="demo-button" type="button" aria-haspopup="dialog" aria-controls="arm-demo">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4Z" fill="currentColor"/></svg>
+              摆臂示范
+            </button>
+          </div>
+          <div class="signals">
+            <span><i></i>绿灯摆臂跑</span>
+            <span><i></i>黄灯准备停</span>
+            <span><i></i>红灯不许动</span>
+          </div>
+          <p>每次红灯累计动作超过 <b>0.5 秒</b> 出局，率先冲线获胜。</p>
+          <div class="tips">
+            <span><b>开始</b>持续摆臂约 0.5 秒</span>
+            <span><b>停止</b>收住动作后宽松判定，允许手抖</span>
+          </div>
+        </section>
+        <aside class="phone-readouts" aria-labelledby="live-title">
+          <div class="readout-heading">
+            <h2 id="live-title">实时动作数据</h2>
+            <span>LIVE MOTION · 100 ms</span>
+          </div>
+          <div class="confidence">
+            <label for="confidence-bar">跑步置信度</label>
+            <progress id="confidence-bar" max="100" value="0"></progress>
+            <strong id="confidence">0%</strong>
+          </div>
+          <dl class="metrics">
+            <div><dt>摆臂频率</dt><dd><span id="cadence">0.00</span> <small>Hz</small></dd></div>
+            <div><dt>停止判定</dt><dd id="still">--</dd></div>
+            <div><dt>步数脉冲</dt><dd id="steps">0</dd></div>
+            <div><dt>手机数据</dt><dd id="signal">等待权限</dd></div>
+          </dl>
+        </aside>
+      </main>
+      <footer>
+        <span>校准与跑步保持同一只手 · 不换握法</span>
+        <span id="local-address">LOCAL LAN · WSS</span>
+      </footer>
+    </div>
+    <dialog id="arm-demo" aria-labelledby="demo-title">
+      <div class="demo-heading">
+        <h2 id="demo-title">用整条手臂前后摆动</h2>
+        <button id="close-demo" type="button" aria-label="关闭示范" autofocus>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg>
+        </button>
+      </div>
+      <div class="demo-body">
+        <svg class="demo-figure" viewBox="0 0 240 188" role="img" aria-label="侧面示范，手肘自然弯曲，肩膀带动整条手臂前后摆动">
+          <circle cx="118" cy="95" r="91" fill="#eae5ff"/>
+          <g stroke-linecap="round" stroke-linejoin="round">
+            <path d="M90 88 131 112 160 89" fill="none" stroke="#d68c63" stroke-width="18"/>
+            <path d="M73 55V78L95 86V50" fill="#e99b65"/>
+            <path d="M67 36Q68 14 95 17Q113 18 113 36L119 46L113 48Q114 68 92 61L76 55Z" fill="#ffbd84"/>
+            <circle cx="106" cy="39" r="2.6" fill="#19143e"/>
+            <path d="M73 58Q52 44 60 24Q69 1 98 9Q119 7 117 23Q115 31 86 31L83 42Q73 35 73 45Q73 51 78 50Z" fill="#232047"/>
+            <path d="M59 32Q83 21 112 26" stroke="#ef485a" stroke-width="9" fill="none"/>
+            <path d="M55 26 34 20 41 32 27 41 56 39Z" fill="#ef485a"/>
+            <path d="M49 188 58 95Q60 72 73 67Q96 76 99 73Q121 81 110 131L114 188Z" fill="#3e42ac"/>
+            <path d="M50 172 112 170" stroke="#ffcc43" stroke-width="9"/>
+            <path d="M195 58Q226 104 176 149m18-91 1 14m-1-14 13 3m-31 88 14-1m-14 1 2-14" stroke="#5e50ab" stroke-width="4" fill="none"/>
+            <g class="swing">
+              <path d="M81 87 86 139 150 114" stroke="#a8503a" stroke-width="23" fill="none"/>
+              <path d="M81 87 86 139 150 114" stroke="#ffb984" stroke-width="19" fill="none"/>
+              <path d="M65 112 64 87Q65 68 81 70Q98 70 99 88L100 110Z" fill="#6263e0"/>
+              <path d="M67 111 98 109" stroke="#ffdd4b" stroke-width="6"/>
+              <rect x="133" y="89" width="43" height="26" rx="5" fill="#19143e" transform="rotate(-12 154 102)"/>
+              <circle cx="139" cy="98" r="2.7" fill="#b2c7ff"/>
+              <path d="M145 116 160 113 160 103M153 105 154 113" fill="none" stroke="#ffb984" stroke-width="8"/>
+            </g>
+          </g>
+        </svg>
+        <div class="demo-copy">
+          <p><b>横握校准</b>用跑步时持机的手横握手机，屏幕朝自己，屈肘置于胸前。点击校准后静止约 1.2 秒。</p>
+          <p><b>绿灯起跑</b>保持同一握法，原地自然摆臂，持续约 0.5 秒。不要只转动手腕。</p>
+          <p><b>黄灯准备停</b>红灯亮起前收住动作。每次红灯累计动作超过 0.5 秒出局。</p>
+          <p><b>道具模式</b>踩刺会跺脚，消耗红灯容错时间，但不会直接出局。酒桶在赛道外停 3 秒才滚动，撞桶出局。</p>
+        </div>
+      </div>
+    </dialog>
+    <div class="toast" id="toast" role="status" hidden></div>
+    <script type="module" src="/phone.js"></script>
+  </body>
+</html>

@@ -1,0 +1,23 @@
+{
+  "name": "red-light-runner-lan-web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "一二三木头人手机跑步动作检测与局域网实时中继服务",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "cert": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/setup-cert.ps1",
+    "trust": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/trust-ca-windows.ps1",
+    "firewall": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/setup-firewall.ps1",
+    "test": "node --test ./tests/detector.test.mjs",
+    "smoke": "node ./tests/smoke-test.mjs",
+    "check": "node --check server.mjs && node --check scripts/check-local.mjs && node --check public/run-detector.js && node --check public/phone.js && node --check public/dashboard.js && node --check public/setup.js && node --check tests/detector.test.mjs && node --check tests/smoke-test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4",
+    "ws": "^8.18.3"
+  }
+}

@@ -1,0 +1,25 @@
+* text=auto
+*.gd text eol=lf
+*.tscn text eol=lf
+*.gdshader text eol=lf
+*.js text eol=lf
+*.mjs text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+*.png binary
+*.jpg binary
+*.svg text eol=lf
+*.glb binary
+*.fbx binary
+*.blend binary
+*.wav binary
+*.mp3 binary
+*.doc binary
+*.docx binary
+*.pdf binary
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+*.ttf binary
+*.uid text eol=lf
+*.import text eol=lf
+*.webp binary

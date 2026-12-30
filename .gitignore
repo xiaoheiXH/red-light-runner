@@ -1,0 +1,36 @@
+# Godot import and export output
+.godot/
+build/
+dist/
+export_credentials.cfg
+*.pck
+*.exe
+*.dll
+*.zip
+*.log
+*.tmp
+*.blend[0-9]*
+__pycache__/
+*.pyc
+
+# Local runtime data and certificate material
+node_modules/
+web-controller/certs/
+certificates/
+*.pem
+*.key
+*.cer
+*.crt
+*.csr
+*.pfx
+*.p12
+*.srl
+.env
+.env.*
+
+# Local editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
