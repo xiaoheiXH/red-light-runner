@@ -188,7 +188,7 @@ try {
   const common = ["mobile.css", "race-sky.svg", "game-title.svg", "runner-0.png"];
   for (const [origin, assets] of [
     [SETUP_BASE, [...common, "setup.css", "setup.js"]],
-    [BASE, [...common, "phone.css", "phone.js", "runner-1.png", "runner-2.png", "runner-3.png"]],
+    [BASE, [...common, "phone.css", "phone.js", "item-icons.png", "runner-1.png", "runner-2.png", "runner-3.png"]],
   ]) {
     for (const asset of assets) {
       const response = await get(`${origin}/${asset}`);
@@ -240,6 +240,20 @@ try {
   assert.equal(ready.ready, true);
 
   godot.socket.send(JSON.stringify({
+    type: "item-state", phoneId: "smoke-phone", serial: 11, item: "swap",
+    status: "准备交换", enabled: true, uses: 1,
+    targets: [{ lane: 3, name: "目标" }, { lane: 8, name: "无效" }],
+  }));
+  const pocket = await phone.waitFor(m => m.type === "item-state");
+  assert.deepEqual(pocket.targets, [{ lane: 3, name: "目标" }]);
+  assert.equal(pocket.item, "swap");
+  phone.socket.send(JSON.stringify({
+    type: "item-use", phoneId: "other", serial: pocket.serial, item: "stop", target: 3,
+  }));
+  const use = await godot.waitFor(m => m.type === "item-use");
+  assert.deepEqual(use, { type: "item-use", phoneId: "smoke-phone", serial: 11, target: 3 });
+
+  godot.socket.send(JSON.stringify({
     type: "lobby-state",
     matchStarted: false,
     matchFinished: false,
@@ -286,6 +300,7 @@ try {
   console.log("  原始传感器字段过滤                 OK");
   console.log("  手机断开后广播停止                 OK");
   console.log("  phone ↔ godot 大厅与准备状态中继   OK");
+  console.log("  道具状态、交换目标与使用者绑定      OK");
   console.log("  比赛名次广播                       OK");
 } finally {
   dashboard?.close();

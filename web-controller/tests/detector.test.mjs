@@ -4,6 +4,30 @@ import { RunningDetector, detectorMath } from "../public/run-detector.js";
 
 const SAMPLE_STEP_MS = 1000 / 60;
 
+test("灵敏度可识别轻摆，校准不会重置调节值", () => {
+  const light = t => {
+    const phase = detectorMath.TAU * 0.86 * t;
+    return {
+      accelerationIncludingGravity: { x: 1.42 * Math.sin(phase), y: 0, z: 9.81 },
+      rotationRate: { alpha: 0, beta: 21 * Math.sin(phase), gamma: 0 },
+    };
+  };
+  const detect = (gain, sample = light) => {
+    const detector = new RunningDetector();
+    detector.setSensitivity(gain);
+    detector.beginCalibration(0);
+    feed(detector, 0, 1300, false);
+    const result = feedCustom(detector, 1300, 6300, sample);
+    assert.equal(detector.gain, gain);
+    const idle = feedCustom(detector, 6300, 10200, noisyStillEvent);
+    assert.equal(idle.running, false);
+    return result.running;
+  };
+  assert.equal(detect(0.6), false);
+  assert.equal(detect(1.8), true);
+  assert.equal(detect(1.8, t => ({ ...light(t), rotationRate: null })), true);
+});
+
 function syntheticMotion(timeSeconds, running) {
   const swingFrequency = 0.86;
   const phase = detectorMath.TAU * swingFrequency * timeSeconds;

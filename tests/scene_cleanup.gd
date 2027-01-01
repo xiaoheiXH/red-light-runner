@@ -7,7 +7,9 @@ static func close(main: Node) -> void:
 	# Audio mixing runs on a separate clock. Wait for the actual playbacks
 	# to be released, even when loading the scene made the first frame long.
 	for player: AudioStreamPlayer in main.find_children("*", "AudioStreamPlayer", true, false):
-		if player.playing:
+		# The speaker can leave the backing track paused. A paused player
+		# still owns a playback even though its playing property is false.
+		if player.has_stream_playback():
 			pending.append(weakref(player.get_stream_playback()))
 			player.stop()
 	main.queue_free()

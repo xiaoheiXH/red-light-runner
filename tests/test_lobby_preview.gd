@@ -25,6 +25,12 @@ func run_test() -> void:
 		return
 	for step in 15:
 		preview.advance(0.1)
+	if main.home.active_lamp != 1 or not is_equal_approx(preview.RED_START - preview.GREEN_END, 2.3):
+		push_error("Lobby yellow must last 2.3 seconds")
+		quit(1)
+		return
+	for step in 10:
+		preview.advance(0.1)
 	var stopped_z: float = preview.actors[0].position.z
 	preview.advance(0.1)
 	if main.home.active_lamp != 0 or not is_equal_approx(preview.actors[0].position.z, stopped_z):
@@ -32,7 +38,7 @@ func run_test() -> void:
 		quit(1)
 		return
 
-	for step in 76:
+	for step in 86:
 		preview.advance(0.1)
 	if not preview.actors[2].eliminated or not main.home.foul:
 		push_error("The second red should demonstrate a foul")
@@ -64,7 +70,7 @@ func run_test() -> void:
 		push_error("Returning to the lobby should restart the demonstration")
 		quit(1)
 		return
-	for step in 154:
+	for step in 174:
 		preview.advance(0.1)
 	if (main.home.foul or not preview.actors[2].shatter_fragments.is_empty()
 			or main.home.ready_count != 1 or main.home.active_lamp != 2):

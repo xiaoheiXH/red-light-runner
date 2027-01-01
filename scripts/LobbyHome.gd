@@ -1,5 +1,9 @@
 extends Control
 
+signal map_chosen(index: int)
+
+const District = preload("res://scripts/FuzhouScenery.gd")
+
 const INK := Color("101338")
 const MILK := Color("fff9e7")
 const SKY := Color("95dfff")
@@ -15,6 +19,7 @@ const ARCADE = preload("res://assets/vendor/kenney/ui/fonts/KenneyFuture.ttf")
 @onready var start: Button = $Actions/Start
 @onready var settings: Button = $Actions/Settings
 @onready var refresh: Button = $Join/Actions/Refresh
+@onready var maps: HBoxContainer = $Maps
 
 var colors: Array
 var slots: Array[Dictionary] = []
@@ -26,6 +31,7 @@ var item_mode := false
 
 
 func _ready() -> void:
+	_add_maps()
 	var yellow := _button_style(Color("ffdd46"), Color("f79920"))
 	var ice := _button_style(Color("e5f1ff"), Color("8799d8"))
 	settings.icon = _gear_icon()
@@ -43,6 +49,36 @@ func _ready() -> void:
 		button.add_theme_stylebox_override("hover", hover)
 		button.add_theme_stylebox_override("pressed", hover)
 	resized.connect(queue_redraw)
+
+
+func _add_maps() -> void:
+	var choices := ButtonGroup.new()
+	for i in District.TITLES.size():
+		var tab := Button.new()
+		tab.text = District.TITLES[i]
+		tab.tooltip_text = "切换到" + tab.text
+		if i == District.Map.ZHICHENG:
+			tab.tooltip_text = "福州大学至诚学院 · 无陷阱，开启道具模式后全场每秒掉落一个道具"
+		tab.button_group = choices
+		tab.toggle_mode = true
+		tab.focus_mode = FOCUS_NONE
+		tab.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+		tab.size_flags_horizontal = SIZE_EXPAND_FILL
+		tab.size_flags_stretch_ratio = 0.8 + tab.text.length() * 0.5
+		tab.add_theme_font_size_override("font_size", 18)
+		for state in ["normal","hover","pressed","hover_pressed"]:
+			var chosen: bool = state.ends_with("pressed")
+			var fill := GOLD if chosen else Color("191d42")
+			var edge := Color("f29422") if chosen else Color("6976ae")
+			var skin := _button_style(fill.lightened(0.13) if state.begins_with("hover") else fill, edge)
+			skin.set_corner_radius_all(15)
+			skin.set_border_width_all(2)
+			skin.border_width_bottom = 5
+			tab.add_theme_stylebox_override(state, skin)
+			var font_key: String = "font_color" if state == "normal" else "font_"+state+"_color"
+			tab.add_theme_color_override(font_key, INK if chosen else MILK)
+		tab.pressed.connect(map_chosen.emit.bind(i))
+		maps.add_child(tab)
 
 
 func _gear_icon() -> Texture2D:
@@ -107,7 +143,10 @@ func _draw() -> void:
 	_draw_ticket()
 	draw_set_transform(Vector2.ZERO)
 	var mode := "道具模式" if item_mode else "纯净模式"
-	_text(Vector2(32, size.y - 38), mode + "   /   1–4 人", 17, MILK)
+	var detail := "1–4 人"
+	if maps.get_child(District.Map.ZHICHENG).button_pressed:
+		detail = "全场每秒掉落 1 个道具" if item_mode else "开启道具模式体验道具雨"
+	_text(Vector2(32, size.y - 38), mode + "   /   " + detail, 17, MILK)
 	_text(Vector2(size.x - 300, size.y - 38), TIPS[active_lamp], 17, MILK, 270, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
@@ -134,8 +173,9 @@ func _draw_cue() -> void:
 
 func _draw_roster() -> void:
 	draw_set_transform(players.position)
-	_text(Vector2(3, 21), "参赛选手", 23, MILK, -1, HORIZONTAL_ALIGNMENT_LEFT, 5)
-	_text(Vector2(92, 20), "%d / 4 在线    %d 就绪" % [online_count, ready_count], 15, MILK, 173, HORIZONTAL_ALIGNMENT_RIGHT, 4)
+	_box(Rect2(0, -8, 266, 37), Color("141735db"), 14)
+	_text(Vector2(12, 18), "参赛选手", 21, MILK, -1, HORIZONTAL_ALIGNMENT_LEFT)
+	_text(Vector2(100, 17), "%d / 4 在线    %d 就绪" % [online_count, ready_count], 15, MILK, 154, HORIZONTAL_ALIGNMENT_RIGHT)
 	for i in slots.size():
 		var slot := slots[i]
 		var tint: Color = colors[i]

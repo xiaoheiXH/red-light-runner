@@ -11,7 +11,9 @@ import { WebSocket, WebSocketServer } from "ws";
 
 const APP_DIR = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(APP_DIR, "public");
-const CERT_DIR = path.join(APP_DIR, "certs");
+const CERT_DIR = process.argv[2] === "--portable"
+  ? (await import("./portable-certs.mjs")).prepareCertificates(process.argv[3])
+  : path.join(APP_DIR, "certs");
 const HTTPS_PORT = parsePort(process.env.PORT, 3444);
 const HTTP_PORT = parsePort(process.env.HTTP_PORT, 3081);
 const HOST = process.env.HOST || "0.0.0.0";
@@ -433,6 +435,32 @@ function handleSocketMessage(client, text) {
   }
 
   switch (message.type) {
+    case "item-use":
+      if (client.role !== "phone" || !Number.isSafeInteger(message.serial)) return;
+      broadcastToRoles({
+        type: "item-use", phoneId: client.phoneId, serial: message.serial,
+        target: [1, 2, 3, 4].includes(message.target) ? message.target : 0,
+      }, ["godot"]);
+      return;
+    case "item-state": {
+      if (client.role !== "godot") return;
+      const targets = Array.isArray(message.targets)
+        ? message.targets.slice(0, 4).filter(t => [1, 2, 3, 4].includes(t?.lane))
+            .map(t => ({ lane: t.lane, name: sanitizeText(t.name, 20) }))
+        : [];
+      const packet = {
+        type: "item-state", serial: Number.isSafeInteger(message.serial) ? message.serial : 0,
+        item: sanitizeToken(message.item, 24), uses: clampNumber(message.uses, 0, 3),
+        status: sanitizeText(message.status, 80), enabled: message.enabled === true,
+        red: message.red === true, protected: message.protected === true, targets,
+        track: [1, 2, 3, 4].includes(message.track) ? message.track : 0,
+        trip: message.trip === true, returning: message.returning === true,
+      };
+      for (const phone of roleClients.phone) {
+        if (phone.phoneId === message.phoneId) sendJsonMessage(phone, packet);
+      }
+      return;
+    }
     case "run-telemetry":
       if (client.role !== "phone") {
         sendJsonMessage(client, { type: "error", message: "只有 phone 可发送动作数据" });

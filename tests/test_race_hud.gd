@@ -14,6 +14,16 @@ func run_test() -> void:
 		main._handle_telemetry({"phoneId": str(i), "phoneName": "选手%d" % i})
 		main._handle_player_ready({"phoneId": str(i), "ready": true})
 	main.start_round()
+	var hud = main.game_backdrop
+	var atlas_size := Vector2(hud.ICON_CELL * 4, hud.ICON_CELL * 4)
+	if hud.ITEM_ATLAS.get_size() != atlas_size or hud.ICON_ORDER.slice(0, 14) != main.items.NAMES.keys():
+		push_error("The 4x4 HUD atlas must align with the item catalog")
+		quit(1)
+		return
+	if FileAccess.get_file_as_bytes("res://assets/ui/item-icons.png") != FileAccess.get_file_as_bytes("res://web-controller/public/item-icons.png"):
+		push_error("Desktop and phone must use the same item artwork")
+		quit(1)
+		return
 	main.phase_caption_visible = false
 	main._apply_phase_caption_visibility()
 	main._update_hud()

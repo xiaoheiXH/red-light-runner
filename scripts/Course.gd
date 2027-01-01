@@ -1,19 +1,12 @@
 extends Node3D
 
+const District = preload("res://scripts/FuzhouScenery.gd")
 const START_Z := 8.5
 const FINISH_Z := -23.0
 const LANE_X := [-4.8, -1.6, 1.6, 4.8]
 const LANE_WIDTH := 2.92
 const COURSE_HALF_WIDTH := 7.9
 const TRACK_CENTER_Z := (START_Z + FINISH_Z) * 0.5
-const GUILD_BANNER := preload("res://assets/vendor/kenney/guild/banner.glb")
-const GUILD_BARREL := preload("res://assets/vendor/kenney/guild/barrel.glb")
-const GUILD_CHAIR := preload("res://assets/vendor/kenney/guild/chair.glb")
-const GUILD_POT := preload("res://assets/vendor/kenney/guild/pot.glb")
-const GUILD_ROCKS := preload("res://assets/vendor/kenney/guild/rocks.glb")
-const GUILD_STONES := preload("res://assets/vendor/kenney/guild/stones.glb")
-const GUILD_TABLE := preload("res://assets/vendor/kenney/guild/table.glb")
-const GUILD_WOOD_STRUCTURE := preload("res://assets/vendor/kenney/guild/wood-structure.glb")
 const TRAFFIC_LIGHT_MODEL := preload("res://assets/models/generated/traffic_light.glb")
 const FUZHOU_WALL_HOUSE := preload("res://assets/models/generated/fuzhou_wall_house.glb")
 const FUZHOU_PAVILION := preload("res://assets/models/generated/fuzhou_pavilion.glb")
@@ -28,6 +21,8 @@ const SPIKE_HIDDEN_SECONDS := 8.0
 const SPIKE_CYCLE_SECONDS := SPIKE_ACTIVE_SECONDS + SPIKE_HIDDEN_SECONDS
 
 const ROAD_SHADER = preload("res://shaders/lobby_track.gdshader")
+var map_index := -1
+var districts: Dictionary = {}
 var road := ShaderMaterial.new()
 var red_material: StandardMaterial3D
 var warning_material: StandardMaterial3D
@@ -36,6 +31,7 @@ var red_light: OmniLight3D
 var warning_light: OmniLight3D
 var green_light: OmniLight3D
 var phase_label: Label3D
+var doll: Node3D
 
 var material_cache: Dictionary = {}
 var obstacle_root: Node3D
@@ -57,7 +53,9 @@ func build_course() -> void:
 	_build_runway()
 	_add_traffic_light()
 	_add_doll()
-	_add_environment_details()
+	_add_lane_lights()
+	_build_districts()
+	select_map(District.Map.LANES)
 	obstacle_root = Node3D.new()
 	obstacle_root.name = "RandomObstacles"
 	add_child(obstacle_root)
@@ -90,75 +88,6 @@ func _add_ground() -> void:
 		Vector3(0.0, -0.02, TRACK_CENTER_Z),
 		_material(Color("333b3c"))
 	)
-	_add_lakeshore()
-
-
-func _add_lakeshore() -> void:
-	# Keep the grass level under the houses and pavilions. Only the outer
-	# bank slopes into the lake, clear of the barrel's warning positions.
-	var surface := SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	surface.set_smooth_group(-1)
-	var colors := [Color("39665a"), Color("538866"), Color("46775c"), Color("304c50"),
-		Color("404766"), Color("52668b"), Color("708fb3")]
-	for side in [-1.0, 1.0]:
-		var previous: Array[Vector3] = []
-		for step in 29:
-			var z := -35.0 + 2.0 * step
-			var bend := sin(z * 0.56 + side) * 0.42 + sin(z * 1.82) * 0.16
-			var width := 13.45 + 4.1 * (1.0 - smoothstep(-26.0, -18.0, z)) + bend
-			var row: Array[Vector3] = [
-				Vector3(side * 10.5, -0.04, z),
-				Vector3(side * (width - 0.6), -0.04, z),
-				Vector3(side * width, -0.04, z),
-				Vector3(side * (width + 0.25), -0.38 + bend * 0.3, z),
-				Vector3(side * (width + 0.38), -1.3 + bend, z),
-				Vector3(side * (width + 0.74 + bend * 0.4), -1.65, z),
-				Vector3(side * (width + 0.95 + bend * 0.4), -1.66, z),
-			]
-			if not previous.is_empty():
-				var near := row if side > 0 else previous
-				var far := previous if side > 0 else row
-				for k in row.size() - 1:
-					for corner in [0, 1, 2, 2, 1, 3]:
-						var column: int = k + corner % 2
-						surface.set_color(colors[column])
-						surface.add_vertex(far[column] if corner < 2 else near[column])
-			previous = row
-	_add_shrubs(surface)
-	surface.generate_normals()
-	var grass := StandardMaterial3D.new()
-	grass.vertex_color_use_as_albedo = true
-	grass.vertex_color_is_srgb = true
-	surface.set_material(grass)
-	var shore := MeshInstance3D.new()
-	shore.name = "Lakeshore"
-	shore.mesh = surface.commit()
-	add_child(shore)
-
-
-func _add_shrubs(surface: SurfaceTool) -> void:
-	# Bake the shrub clusters into the bank mesh, without extra draw calls.
-	var leaf := SphereMesh.new()
-	leaf.radial_segments = 7
-	leaf.rings = 3
-	var triangles := leaf.get_faces()
-	var random := RandomNumberGenerator.new()
-	random.seed = 306
-	var shades := [Color("258367"), Color("4ca573"), Color("72b879"), Color("396864")]
-	for side in [-1.0, 1.0]:
-		for group in [Vector3(6.2, 2.1, -32), Vector3(16.1, 2.35, -31),
-				Vector3(15.9, 1.4, -25), Vector3(12.2, 1.1, -18),
-				Vector3(12.5, 0.82, -12), Vector3(12.6, 0.94, -1), Vector3(12.2, 0.78, 7)]:
-			for n in 5:
-				var radius: float = group.y * random.randf_range(0.56, 1.0)
-				var center := Vector3((group.x + random.randf_range(-0.6, 0.6)) * side, 0.15, group.z + n - 2)
-				var size := Vector3(2.3, random.randf_range(1.7, 3.1), 2.5) * radius
-				surface.set_color(shades[random.randi_range(0, shades.size() - 1)])
-				if (side < 0 and absf(center.z - 5.35) < 2.0) or (side > 0 and absf(center.z + 9.4) < 2.0):
-					continue
-				for point in triangles:
-					surface.add_vertex(center + point * size)
 
 
 func _add_lanes() -> void:
@@ -231,17 +160,6 @@ func _add_start_and_finish() -> void:
 				Vector3(column + 0.5, 0.19, FINISH_Z - 0.8 + row * 0.44),
 				_material(color, 0.08)
 			)
-
-	_add_model(
-		self,
-		"FuzhouFinishGateway",
-		FUZHOU_GATEWAY,
-		Vector3(0.0, 0.0, FINISH_Z - 0.72),
-		Vector3(0.95, 0.84, 0.95)
-	)
-	var finish_label := _make_world_sign("FINISH", 86, Color("fff0a6"), Color("43240e"))
-	finish_label.position = Vector3(0.0, 5.15, FINISH_Z - 0.15)
-	add_child(finish_label)
 
 	_add_distance_sign("10m", Vector3(9.15, 1.55, START_Z - 10.0))
 	_add_distance_sign("20m", Vector3(9.15, 1.55, START_Z - 20.0))
@@ -330,65 +248,100 @@ func _override_model_lamp(model: Node, node_name: String, material: Material) ->
 
 
 func _add_doll() -> void:
-	var base_z := FINISH_Z - 6.2
-	_add_model(
+	# Put the doll on the gateway ridge so the roof doesn't mask her turn.
+	doll = _add_model(
 		self,
 		"WoodDoll",
 		WOOD_DOLL_MODEL,
-		Vector3(0.0, 0.0, base_z),
-		Vector3(0.96, 0.96, 0.96)
+		Vector3(0.0, 3.72, FINISH_Z - 0.72),
+		Vector3.ONE * 1.48,
+		Vector3(0, 180, 0)
 	)
 
-	var label := Label3D.new()
-	label.text = "一 二 三 · 木 头 人"
-	label.font_size = 64
-	label.outline_size = 16
-	label.modulate = Color("f4e7cd")
-	label.outline_modulate = Color(0.04, 0.02, 0.02, 0.95)
-	label.no_depth_test = true
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.position = Vector3(0.0, 4.75, base_z)
-	add_child(label)
+
+func pose_doll(phase: String, elapsed: float, duration: float, returning: bool) -> void:
+	# Use the light clock directly so pausing or restarting can't desync the turn.
+	var yaw := PI
+	match phase:
+		"warning":
+			yaw = PI * (1.0 - smoothstep(0.0, duration, elapsed))
+		"red":
+			yaw = 0.0
+		"green":
+			if returning:
+				yaw = PI * smoothstep(0.0, 0.45, elapsed)
+	if not is_equal_approx(doll.rotation.y, yaw):
+		doll.rotation.y = yaw
 
 
-func _add_environment_details() -> void:
+func _build_districts() -> void:
+	# Build once at startup so a first click never interrupts the running demo.
+	for index in District.TITLES.size():
+		var district := District.new()
+		district.name = District.TITLES[index]
+		add_child(district)
+		district.build(index)
+		if index == District.Map.LANES:
+			_add_old_town_models(district)
+		districts[index] = district
+
+
+func select_map(index: int) -> void:
+	if index == map_index or not districts.has(index):
+		return
+	for key in districts:
+		var root: Node3D = districts[key]
+		root.visible = key == index
+		root.process_mode = PROCESS_MODE_INHERIT if key == index else PROCESS_MODE_DISABLED
+	map_index = index
+	road.set_shader_parameter("district", index)
+
+
+func _add_old_town_models(district: Node3D) -> void:
 	_add_model(
-		self,
+		district,
+		"FuzhouFinishGateway",
+		FUZHOU_GATEWAY,
+		Vector3(0.0, 0.0, FINISH_Z - 0.72),
+		Vector3(0.95, 0.84, 0.95)
+	)
+	_add_model(
+		district,
 		"FuzhouMainHouse",
 		FUZHOU_WALL_HOUSE,
 		Vector3(0.0, 0.0, FINISH_Z - 8.8),
 		Vector3(1.32, 1.12, 1.32)
 	)
 	_add_model(
-		self,
+		district,
 		"FuzhouHouseLeft",
 		FUZHOU_WALL_HOUSE,
 		Vector3(-12.25, 0.0, FINISH_Z - 6.9),
 		Vector3(0.77, 0.73, 0.77)
 	)
 	_add_model(
-		self,
+		district,
 		"FuzhouHouseRight",
 		FUZHOU_WALL_HOUSE,
 		Vector3(12.25, 0.0, FINISH_Z - 6.9),
 		Vector3(0.77, 0.73, 0.77)
 	)
 	_add_model(
-		self,
+		district,
 		"FuzhouPavilionStart",
 		FUZHOU_PAVILION,
 		Vector3(-11.75, 0.0, 5.35),
 		Vector3(0.72, 0.68, 0.72)
 	)
 	_add_model(
-		self,
+		district,
 		"FuzhouPavilionRight",
 		FUZHOU_PAVILION,
 		Vector3(11.85, 0.0, -9.4),
 		Vector3(0.72, 0.68, 0.72)
 	)
 	_add_model(
-		self,
+		district,
 		"FuzhouHeartTree",
 		FUZHOU_HEART_TREE,
 		Vector3(-11.55, 0.0, -5.2),
@@ -396,28 +349,12 @@ func _add_environment_details() -> void:
 		Vector3(0.0, 14.0, 0.0)
 	)
 	var heart_tree_light := _add_omni_light(Vector3(-10.8, 3.7, -4.4), Color("ffc86e"))
-	heart_tree_light.light_energy = 2.6
+	heart_tree_light.reparent(district)
+	heart_tree_light.light_energy = 2.1
 	heart_tree_light.omni_range = 10.5
 
-	_add_model(self, "RockClusterB", GUILD_ROCKS, Vector3(11.2, 0.0, -4.3), Vector3(3.3, 2.2, 3.0), Vector3(0.0, -31.0, 0.0))
-	_add_model(self, "StoneClusterA", GUILD_STONES, Vector3(11.0, 0.0, 5.1), Vector3(2.5, 1.9, 2.5), Vector3(0.0, 22.0, 0.0))
-	_add_model(self, "StoneClusterB", GUILD_STONES, Vector3(-11.0, 0.0, -9.2), Vector3(2.7, 2.0, 2.7), Vector3(0.0, -18.0, 0.0))
 
-	_add_model(self, "ToyTowerR", GUILD_WOOD_STRUCTURE, Vector3(11.2, 0.0, -13.0), Vector3(2.25, 2.25, 2.25), Vector3(0.0, -17.0, 0.0))
-
-	_add_model(self, "BarrelA", GUILD_BARREL, Vector3(-9.75, 0.0, 4.9), Vector3(1.6, 1.6, 1.6), Vector3(0.0, 17.0, 0.0))
-	_add_model(self, "BarrelB", GUILD_BARREL, Vector3(9.8, 0.0, -1.8), Vector3(1.5, 1.5, 1.5), Vector3(0.0, -24.0, 0.0))
-	_add_model(self, "PotA", GUILD_POT, Vector3(-9.85, 0.0, -0.5), Vector3(1.45, 1.45, 1.45))
-	_add_model(self, "PotB", GUILD_POT, Vector3(9.8, 0.0, -8.4), Vector3(1.4, 1.4, 1.4), Vector3(0.0, 44.0, 0.0))
-
-	_add_model(self, "RestTable", GUILD_TABLE, Vector3(-11.2, 0.0, -15.0), Vector3(3.0, 2.4, 2.8), Vector3(0.0, 8.0, 0.0))
-	_add_model(self, "RestChairA", GUILD_CHAIR, Vector3(-12.4, 0.0, -13.7), Vector3(2.2, 2.0, 2.2), Vector3(0.0, 165.0, 0.0))
-	_add_model(self, "RestChairB", GUILD_CHAIR, Vector3(-10.2, 0.0, -14.0), Vector3(2.2, 2.0, 2.2), Vector3(0.0, -160.0, 0.0))
-
-	_add_model(self, "BannerStart", GUILD_BANNER, Vector3(10.1, 0.15, 2.3), Vector3(1.8, 1.8, 1.8), Vector3(0.0, -12.0, 0.0))
-	_add_model(self, "BannerFinishL", GUILD_BANNER, Vector3(-9.4, 0.15, FINISH_Z + 1.8), Vector3(1.75, 1.75, 1.75), Vector3(0.0, 16.0, 0.0))
-	_add_model(self, "BannerFinishR", GUILD_BANNER, Vector3(9.45, 0.15, FINISH_Z - 3.2), Vector3(1.75, 1.75, 1.75), Vector3(0.0, -16.0, 0.0))
-
+func _add_lane_lights() -> void:
 	for side in [-1, 1]:
 		for index in range(4):
 			var z: float = 9.0 - index * 9.5

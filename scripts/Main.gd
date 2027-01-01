@@ -1,6 +1,7 @@
 extends Node3D
 
 const LobbyPreview = preload("res://scripts/LobbyPreview.gd")
+const District = preload("res://scripts/FuzhouScenery.gd")
 const RunnerScript = preload("res://scripts/Runner.gd")
 const LightSchedule = preload("res://scripts/LightSchedule.gd")
 const MatchRanking = preload("res://scripts/MatchRanking.gd")
@@ -9,7 +10,7 @@ const BGM_STREAM := preload("res://assets/audio/lantern_sprint.mp3")
 const PHASE_WARNING_STREAM := preload("res://assets/audio/phase_warning_single_beep.wav")
 const WEBSOCKET_URL := "wss://127.0.0.1:3444/ws"
 const CA_CERTIFICATE_PATH := "res://certificates/red-light-runner-ca.pem"
-const SETTINGS_PATH := "user://settings.cfg"
+const PORTABLE_CERT_DIR := "user://mobile-certs"
 const SETUP_HTTP_PORT := 3081
 const QR_REFRESH_INTERVAL_SECONDS := 4.0
 const PHASE_BEEP_ADVANCE_SECONDS := 0.2
@@ -67,6 +68,7 @@ const RUN_CONFIRM_MS := 120
 
 var sfx := preload("res://scripts/RaceAudio.gd").new()
 var preview := LobbyPreview.new()
+var items := preload("res://scripts/RaceItems.gd").new()
 var socket: WebSocketPeer
 var hello_sent := false
 var connected := false
@@ -89,6 +91,7 @@ var rejected_phone_ids: Dictionary = {}
 var light_phase := "ready"
 var phase_elapsed := 0.0
 var phase_duration := 0.0
+var returning_to_green := false
 var round_elapsed := 0.0
 var round_active := false
 var match_started := false
@@ -107,11 +110,14 @@ var managed_web_server_pid := -1
 var phase_caption_visible := true
 var bottom_progress_visible := true
 var music_player: AudioStreamPlayer
+var void_audio := preload("res://scripts/VoidAudio.gd").new()
 var phase_warning_player: AudioStreamPlayer
 var music_volume := 0.55
 var effects_volume := 0.8
 var phase_warning_played := false
 var item_mode_enabled := false
+var settings_path := "user://settings.cfg"
+var selected_map := 0
 var obstacle_data: Array[Dictionary] = []
 var obstacle_cycle_elapsed := 0.0
 var barrel_cycle_elapsed := 0.0
@@ -135,6 +141,8 @@ func _ready() -> void:
 	_set_phase("ready")
 	demo_mode = OS.has_environment("RLR_DEMO")
 	_setup_audio_players()
+	add_child(items)
+	items.setup(self)
 	_load_settings()
 	if OS.has_environment("RLR_ITEM_MODE"):
 		item_mode_enabled = true
@@ -148,6 +156,8 @@ func _ready() -> void:
 	preview.name = "LobbyPreview"
 	add_child(preview)
 	preview.setup(course, LANE_COLORS)
+	_apply_map(selected_map)
+	home.map_chosen.connect(_on_map_chosen)
 	preview.cue_changed.connect(home.show_cue)
 	_show_preview(true)
 	if demo_mode:
@@ -159,6 +169,28 @@ func _ready() -> void:
 	call_deferred("_refresh_lobby_qr")
 	if OS.has_environment("RLR_CAPTURE") or OS.get_cmdline_user_args().has("--capture"):
 		_capture_preview()
+
+
+func _on_map_chosen(index: int) -> void:
+	if match_started or settings_panel.visible or index == selected_map:
+		return
+	_apply_map(index)
+	sfx.play("click", -7.0)
+	_save_settings()
+
+
+func _apply_map(index: int) -> void:
+	selected_map = clampi(index, 0, District.TITLES.size() - 1)
+	course.select_map(selected_map)
+	var material: ShaderMaterial = $WorldEnvironment.environment.sky.sky_material
+	material.set_shader_parameter("district", selected_map)
+	var backdrop: ShaderMaterial = preview.camera.environment.sky.sky_material
+	backdrop.set_shader_parameter("district", selected_map)
+	var tab: Button = home.maps.get_child(selected_map)
+	tab.button_pressed = true
+	home.queue_redraw()
+	$Sun.light_color = [Color("ffe1c8"), Color("fff4d9"), Color("ffdfa7"), Color("fff5de")][selected_map]
+	$Sun.light_energy = [0.58, 0.83, 0.78, 0.64][selected_map]
 
 
 func _fit_track() -> void:
@@ -183,7 +215,8 @@ func _start_bundled_web_controller() -> void:
 	if not FileAccess.file_exists(node_path) or not FileAccess.file_exists(server_path):
 		push_warning("Bundled web-controller runtime is missing")
 		return
-	var process_id := OS.create_process(node_path, PackedStringArray([server_path]), false)
+	var args := PackedStringArray([server_path, "--portable", ProjectSettings.globalize_path(PORTABLE_CERT_DIR)])
+	var process_id := OS.create_process(node_path, args, false)
 	if process_id > 0:
 		managed_web_server_pid = process_id
 		print("[WEB] Bundled web-controller started: pid=", process_id)
@@ -198,6 +231,8 @@ func _setup_audio_players() -> void:
 	if music_stream is AudioStreamMP3:
 		(music_stream as AudioStreamMP3).loop = true
 	music_player.stream = music_stream
+	add_child(void_audio)
+	void_audio.setup(music_player)
 
 	phase_warning_player = AudioStreamPlayer.new()
 	phase_warning_player.name = "PhaseWarningPlayer"
@@ -464,6 +499,7 @@ func _on_item_mode_button_pressed() -> void:
 
 func _apply_item_mode_button() -> void:
 	item_mode_button.text = "道具模式：开启" if item_mode_enabled else "道具模式：关闭"
+	preview.item_mode = item_mode_enabled
 
 
 func _on_effects_volume_changed(value: float) -> void:
@@ -482,6 +518,7 @@ func _apply_audio_volumes() -> void:
 	sfx.set_level(effects_volume)
 	if music_player != null:
 		music_player.volume_db = linear_to_db(maxf(music_volume, 0.0001)) if music_volume > 0.0 else -80.0
+		void_audio.mix_channels()
 	if phase_warning_player != null:
 		phase_warning_player.volume_db = (
 			linear_to_db(maxf(effects_volume, 0.0001)) if effects_volume > 0.0 else -80.0
@@ -508,23 +545,25 @@ func _apply_bottom_progress_visibility() -> void:
 
 func _load_settings() -> void:
 	var settings := ConfigFile.new()
-	if settings.load(SETTINGS_PATH) == OK:
+	if settings.load(settings_path) == OK:
 		phase_caption_visible = bool(settings.get_value("display", "phase_caption", true))
 		bottom_progress_visible = bool(settings.get_value("display", "bottom_progress", true))
 		item_mode_enabled = bool(settings.get_value("gameplay", "item_mode", false))
+		selected_map = int(settings.get_value("gameplay", "map", 0))
 		music_volume = clampf(float(settings.get_value("audio", "music_volume", 0.55)), 0.0, 1.0)
 		effects_volume = clampf(float(settings.get_value("audio", "effects_volume", 0.8)), 0.0, 1.0)
 
 
 func _save_settings() -> void:
 	var settings := ConfigFile.new()
-	settings.load(SETTINGS_PATH)
+	settings.load(settings_path)
 	settings.set_value("display", "phase_caption", phase_caption_visible)
 	settings.set_value("display", "bottom_progress", bottom_progress_visible)
 	settings.set_value("gameplay", "item_mode", item_mode_enabled)
+	settings.set_value("gameplay", "map", selected_map)
 	settings.set_value("audio", "music_volume", music_volume)
 	settings.set_value("audio", "effects_volume", effects_volume)
-	settings.save(SETTINGS_PATH)
+	settings.save(settings_path)
 
 
 func _update_fullscreen_button(force_state = null) -> void:
@@ -571,7 +610,7 @@ func _refresh_lobby_qr(force_refresh := false) -> void:
 		qr_code_available = true
 	else:
 		lobby_qr_placeholder.text = "手机服务未连接\n正在尝试重连…"
-		lobby_qr_status.text = "请先启动手机服务\nweb-controller/start.ps1"
+		lobby_qr_status.text = "首次启动需要几秒钟\n请确认电脑已连接 Wi-Fi" if not OS.has_feature("editor") else "请先启动手机服务\nweb-controller/start.ps1"
 	qr_request_running = false
 
 	if not qr_code_available and not match_started:
@@ -640,6 +679,11 @@ func _set_game_paused(value: bool) -> void:
 		return
 	paused = value
 	sfx.set_paused(paused)
+	void_audio.paused = paused
+	void_audio.mix_channels()
+	if not paused and items.power == "stop":
+		items._sync_freeze()
+	items.send_states(true)
 	runners_root.process_mode = Node.PROCESS_MODE_DISABLED if paused else Node.PROCESS_MODE_INHERIT
 	pause_settings_open = false
 	settings_panel.visible = false
@@ -665,6 +709,8 @@ func _on_return_menu_button_pressed() -> void:
 
 
 func _return_to_menu() -> void:
+	items.reset()
+	item_mode_button.disabled = false
 	runners_root.process_mode = Node.PROCESS_MODE_INHERIT
 	sfx.stop_all()
 	paused = false
@@ -767,9 +813,16 @@ func start_round() -> void:
 		runners[0].participating = true
 
 	_prepare_round_obstacles()
+	items.reset()
+	item_mode_button.disabled = true
 	_set_phase("green")
 	_broadcast_lobby_state()
 	_send_game_message({ "type": "match-start" })
+	items.send_states(true)
+
+
+func _has_course_traps() -> bool:
+	return item_mode_enabled and selected_map != District.Map.ZHICHENG
 
 
 func _prepare_round_obstacles() -> void:
@@ -781,7 +834,7 @@ func _prepare_round_obstacles() -> void:
 	barrel_warning_left = 0.0
 	barrel_rolling = false
 	sfx.players.barrel.stop()
-	if not item_mode_enabled:
+	if not _has_course_traps():
 		return
 
 	var obstacle_count := rng.randi_range(MIN_OBSTACLES_PER_LANE, MAX_OBSTACLES_PER_LANE)
@@ -818,7 +871,7 @@ func _pick_obstacle_z(lane: int, obstacle_index: int, obstacle_count: int) -> fl
 
 
 func _update_random_obstacles(delta: float) -> void:
-	if not item_mode_enabled:
+	if not _has_course_traps():
 		return
 	obstacle_cycle_elapsed = fmod(
 		obstacle_cycle_elapsed + delta,
@@ -828,36 +881,35 @@ func _update_random_obstacles(delta: float) -> void:
 	if not spikes_active:
 		for obstacle in obstacle_data:
 			obstacle["hit"] = false
+			if obstacle.has("hit_by"):
+				obstacle.hit_by.clear()
 			obstacle["active_now"] = false
 	else:
 		for obstacle in obstacle_data:
 			obstacle["active_now"] = true
-			if obstacle.hit:
-				continue
-			var lane := int(obstacle.lane)
-			var runner: Node3D = runners[lane]
-			if (
-				not runner.participating
-				or runner.eliminated
-				or runner.finished
-				or runner.stunned
-			):
-				continue
-			if absf(runner.position.z - float(obstacle.z)) <= 0.52:
+			if not obstacle.has("hit_by"):
+				obstacle["hit_by"] = {}
+			for lane in participants:
+				var runner: Node3D = runners[lane]
+				if (runner.track_index != int(obstacle.lane) or obstacle.hit_by.has(lane)
+						or not items.live(lane) or items.shielded(lane)
+						or absf(runner.position.z - float(obstacle.z)) > 0.52):
+					continue
 				runner.apply_obstacle_hit()
 				sfx.play("spring", -6.0)
 				sfx.play("stomp", -12.0, 1.16)
 				obstacle["hit"] = true
+				obstacle.hit_by[lane] = true
 	_update_rolling_barrel(delta)
 
 
 func _runner_on_active_spike(lane: int) -> bool:
-	if not item_mode_enabled:
+	if not _has_course_traps():
 		return false
 	var runner: Node3D = runners[lane]
 	for obstacle in obstacle_data:
 		if (
-			int(obstacle.lane) == lane
+			int(obstacle.lane) == runner.track_index
 			and obstacle.get("active_now", false) == true
 			and absf(runner.position.z - float(obstacle.z)) <= 0.52
 		):
@@ -867,7 +919,7 @@ func _runner_on_active_spike(lane: int) -> bool:
 
 func _pick_barrel_z() -> float:
 	# Choose a visible section of the verge. The tree canopy overhangs the
-	# left, while the pavilion and decorative barrels are on the right.
+	# left on Nanhou Street. Keep the same clear zones for every district.
 	var best_z := OBSTACLE_SPAWN_MIN_Z
 	var best_clearance := -1.0
 	for attempt in 80:
@@ -931,7 +983,8 @@ func _check_rolling_barrel_collisions() -> void:
 		):
 			continue
 		if (
-			absf(runner.position.x - barrel_world_x) <= BARREL_COLLISION_X
+			not items.shielded(lane)
+			and absf(course.LANE_X[runner.track_index] - barrel_world_x) <= BARREL_COLLISION_X
 			and absf(runner.position.z - barrel_spawn_z) <= BARREL_COLLISION_Z
 		):
 			runner.eliminate("barrel")
@@ -952,9 +1005,22 @@ func _can_start_match() -> bool:
 
 
 func _update_game(delta: float) -> void:
-	if round_active and not match_finished:
+	if paused:
+		return
+	# Split the last frame of a special so only the exact active time is protected.
+	if items.power_left > 0.0 and delta > items.power_left:
+		var active_time := items.power_left
+		_step_race(active_time)
+		delta -= active_time
+	_step_race(delta)
+
+
+func _step_race(delta: float) -> void:
+	var stopped := items.power == "stop"
+	if round_active and not match_finished and not stopped:
 		phase_elapsed += delta
 		round_elapsed += delta
+		items.tick_world(delta)
 		_update_random_obstacles(delta)
 		if _phase_beep_due(phase_elapsed, phase_duration, phase_warning_played):
 			phase_warning_played = true
@@ -969,10 +1035,14 @@ func _update_game(delta: float) -> void:
 			"red":
 				if phase_elapsed >= phase_duration:
 					_set_phase("green")
+		if light_phase == "warning" or returning_to_green:
+			course.pose_doll(light_phase, phase_elapsed, phase_duration, returning_to_green)
 
 	var can_move := round_active and light_phase in ["green", "warning"]
+	var falls := [0.0, 0.0, 0.0, 0.0]
 	for index in runners.size():
 		var runner: Node3D = runners[index]
+		falls[index] = -runner.fall_left if runner.water_slide else runner.fall_left
 		runner.debug_running = (
 			index == 0
 			and runner.participating
@@ -985,20 +1055,27 @@ func _update_game(delta: float) -> void:
 				or Input.is_key_pressed(KEY_UP)
 			)
 		)
-		runner.update_runner(delta, can_move, course.FINISH_Z)
+		items.move(index, delta, can_move)
 
 	if not round_active or match_finished:
 		return
 
-	if light_phase == "red":
+	if not stopped:
+		items.check_spawns()
+	if light_phase == "red" and not stopped:
 		# A frame that just ended yellow must not count against a new red.
 		var red_delta := minf(delta, phase_elapsed)
 		for lane in participants:
 			var runner: Node3D = runners[lane]
 			if runner.eliminated or runner.finished or runner.stunned:
 				continue
-			if runner.input_active():
-				red_movement_seconds[lane] += red_delta
+			var slot = items.slots[lane]
+			if items.privileged(lane) or slot.fatal or slot.dazed > 0 or falls[lane] < 0 or runner.water_slide:
+				continue
+			var moving: bool = not items.locked(lane) and runner.input_active()
+			if moving or falls[lane] > 0 or slot.shock > 0:
+				var forced := maxf(falls[lane], slot.shock)
+				red_movement_seconds[lane] += red_delta if moving else minf(forced, red_delta)
 				if MatchRanking.exceeds_red_movement_allowance(red_movement_seconds[lane]):
 					runner.eliminate()
 					sfx.play("break", -4.0)
@@ -1012,11 +1089,18 @@ func _update_game(delta: float) -> void:
 			_finish_match(-1)
 			return
 
+	items.end_frame(delta)
 	for lane in participants:
 		var runner: Node3D = runners[lane]
-		if runner.stunned or runner.eliminated or runner.finished:
+		if runner.stunned or runner.eliminated or runner.finished or items.slots[lane].fatal:
 			continue
-		if runner.position.z <= course.FINISH_Z + 0.03:
+		if runner.round_trip and not runner.returning and runner.position.z <= course.FINISH_Z + 0.03:
+			runner.position.z = course.FINISH_Z
+			runner.set_returning(true)
+			items._flash(lane, "折返！", Color("ffda49"))
+			continue
+		var arrived: bool = runner.position.z >= course.START_Z - 0.03 if runner.returning else runner.position.z <= course.FINISH_Z + 0.03
+		if arrived:
 			runner.mark_finished(round_elapsed)
 			_finish_match(lane)
 			return
@@ -1026,6 +1110,7 @@ func _update_game(delta: float) -> void:
 
 
 func _set_phase(next_phase: String) -> void:
+	returning_to_green = next_phase == "green" and light_phase == "red" and round_elapsed > 0.0
 	light_phase = next_phase
 	phase_elapsed = 0.0
 	phase_warning_played = false
@@ -1044,6 +1129,8 @@ func _set_phase(next_phase: String) -> void:
 		_:
 			phase_duration = 0.0
 			course.set_light("red")
+	if phase_duration > 0.0:
+		course.pose_doll(next_phase, 0.0, phase_duration, returning_to_green)
 	game_backdrop.refresh(true)
 
 
@@ -1053,8 +1140,8 @@ func _phase_beep_due(elapsed: float, duration: float, already_played: bool) -> b
 	return elapsed >= duration - PHASE_BEEP_ADVANCE_SECONDS
 
 
-func _play_phase_warning_beep() -> void:
-	if phase_warning_player == null:
+func _play_phase_warning_beep(manual_horn := false) -> void:
+	if phase_warning_player == null or (void_audio.broadcasting and not manual_horn):
 		return
 	phase_warning_player.stop()
 	phase_warning_player.play()
@@ -1064,6 +1151,8 @@ func _finish_match(winner_lane: int) -> void:
 	if match_finished:
 		return
 	match_finished = true
+	items.reset()
+	item_mode_button.disabled = false
 	runners_root.process_mode = Node.PROCESS_MODE_INHERIT
 	sfx.players.barrel.stop()
 	barrel_rolling = false
@@ -1091,6 +1180,8 @@ func _finish_match(winner_lane: int) -> void:
 			status = "冲线"
 		elif runner.eliminated:
 			status = "撞桶出局" if runner.elimination_reason == "barrel" else "红灯犯规"
+			if runner.elimination_reason == "item":
+				status = "红灯用道具"
 		elif runner.stunned:
 			status = "倒地眩晕"
 		var progress: float = float(runner.get_progress(course.START_Z, course.FINISH_Z))
@@ -1132,8 +1223,12 @@ func _all_participants_resolved() -> bool:
 
 
 func connect_socket() -> void:
+	var ca_path := CA_CERTIFICATE_PATH if OS.has_feature("editor") else PORTABLE_CERT_DIR.path_join("red-light-runner-ca.pem")
+	if not FileAccess.file_exists(ca_path):
+		next_connect_at = Time.get_ticks_msec() + 350
+		return
 	var ca_certificate := X509Certificate.new()
-	if ca_certificate.load(CA_CERTIFICATE_PATH) != OK:
+	if ca_certificate.load(ca_path) != OK:
 		next_connect_at = Time.get_ticks_msec() + 2500
 		return
 
@@ -1185,6 +1280,8 @@ func _handle_packet(packet_text: String) -> void:
 	match str(data.get("type", "")):
 		"run-telemetry":
 			_handle_telemetry(data)
+		"item-use":
+			items.request(data)
 		"controller-offline", "phone-offline":
 			var phone_id := str(data.get("phoneId", ""))
 			if phone_to_lane.has(phone_id):

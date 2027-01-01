@@ -1,5 +1,6 @@
 shader_type sky;
 render_mode disable_fog;
+uniform int district = 0;
 
 // A layered paper-cut horizon for the low lobby camera.
 float hash(vec2 p) {
@@ -52,4 +53,19 @@ void sky() {
 	lake += vec3(.16,.14,.18)*(water-.5);
 	lake += vec3(.56,.39,.24)*exp(-abs(p.x-.408)*24.)*smoothstep(.55,.9,water);
 	COLOR = mix(color,lake,smoothstep(.151,.154,-p.y));
+	if (district != 0) {
+		bool green = district == 1 || district == 3;
+		vec3 upper = green ? vec3(.16,.59,.87) : vec3(.3,.39,.83);
+		vec3 lower = green ? vec3(.92,.98,.93) : vec3(1.,.66,.47);
+		vec3 sky = mix(lower,upper,smoothstep(-.09,.22,p.y));
+		sky = mix(sky,vec3(1.,.95,.89),.59*smoothstep(.46,.87,veil));
+		sky += vec3(.44,.22,.09)*exp(-10.*r);
+		sky = mix(sky,vec3(1.,.98,.79),1.-smoothstep(.042,.043,r));
+		vec3 distant = green ? vec3(.52,.77,.76) : vec3(.63,.51,.69);
+		vec3 slope = green ? vec3(.21,.55,.54) : vec3(.34,.4,.62);
+		float lift = district == 1 ? .085 : 0.;
+		sky = mix(sky,distant,1.-smoothstep(far_hill+lift,far_hill+lift+.003,p.y));
+		sky = mix(sky,slope,1.-smoothstep(near_hill+lift*.73,near_hill+lift*.73+.002,p.y));
+		COLOR = mix(sky,green ? vec3(.65,.87,.8) : lake, smoothstep(.15,.18,-p.y));
+	}
 }

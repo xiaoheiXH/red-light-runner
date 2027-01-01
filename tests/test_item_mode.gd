@@ -13,6 +13,7 @@ func run_test() -> void:
 	await process_frame
 
 	main.demo_mode = true
+	main._apply_map(main.District.Map.LANES)
 	main.item_mode_enabled = true
 	main.start_round()
 	await process_frame

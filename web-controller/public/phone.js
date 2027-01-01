@@ -29,6 +29,140 @@ const elements = {
 };
 
 const detector = new RunningDetector();
+const slider = document.querySelector("#sensitivity");
+const gainKey = "runner-sensitivity";
+function applySensitivity() {
+  detector.setSensitivity(Number(slider.value) / 100);
+  document.querySelector("#gain").value = slider.value + "%";
+  localStorage.setItem(gainKey, slider.value);
+}
+slider.value = localStorage.getItem(gainKey) || "100";
+slider.addEventListener("input", applySensitivity);
+document.querySelector("#gain-reset").addEventListener("click", () => {
+  slider.value = "100";
+  applySensitivity();
+});
+applySensitivity();
+
+const items = {
+  swap: ["不义游戏", "选一位对手，交换你们的赛道进度。", "确认交换"],
+  horn: ["喇叭", "模仿换灯提示音，实际灯色不变。", "按响喇叭"],
+  banana: ["香蕉", "加速 20%，持续 15 秒。吃完获得香蕉皮。", "吃掉香蕉"],
+  peel: ["香蕉皮", "随机扔到一条赛道前方，可能是自己。摔倒 1.5 秒算动。", "扔出香蕉皮"],
+  stop: ["时间停止", "全场暂停 5 秒，只有你能跑。道具和陷阱一同暂停。", "停止时间"],
+  void: ["无量空处", "对手发呆 15 秒，你可闯红灯。陷阱照常，结束后你将失控。", "发动无量空处"],
+  hammer: ["雷神之锤", "随机劈自己、一位对手、全员或所有对手，各 25%。被劈后 3 秒算动。", "举锤引雷"],
+  banner: ["假赛横幅", "5 秒内可闯红灯，免疫道具和陷阱。全员要跑回起点才算赢。", "举起横幅"],
+  dice: ["骰子", "随机换成另一件道具，获得的道具不会自动使用。", "掷骰子"],
+  blackout: ["拉闸", "全场变暗 15 秒，只照亮选手附近。看屏幕右侧亮起的信号灯。", "拉闸"],
+  warp: ["错误传送", "前进或后退各 50%，最远到 90%。两种情况都有一半机会换到对手赛道。", "随机传送"],
+  book: ["知识的海洋", "选一位对手扔书。命中后对手眩晕 5 秒，不能行动，眩晕不算动。", "扔出书本"],
+  paint: ["染料", "在右侧信号灯上喷涂鸦 15 秒，红灯和绿灯各露出一小块。", "喷涂信号灯"],
+  speaker: ["音响", "扛起音响放歌 30 秒，暂停背景音乐和换灯提示音。扛着不算动。", "打开音响"],
+};
+const pocket = document.querySelector("#pocket");
+// Row-major order of the shared 4 × 4 game atlas. The last row ends with two UI symbols.
+const iconOrder = ["swap", "horn", "banana", "peel", "stop", "void", "hammer", "banner",
+  "dice", "blackout", "warp", "book", "paint", "speaker", "box", "finish"];
+const itemIcon = document.querySelector("#item-icon");
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+let pickupAnimation;
+
+function showItemIcon(message) {
+  const item = Object.hasOwn(items, message.item) ? message.item : "box";
+  const previous = held?.item;
+  const pickedUp = item !== "box" && (previous !== item ||
+    (message.serial !== held?.serial && message.uses >= held?.uses));
+  if (!held || previous !== message.item) {
+    const index = iconOrder.indexOf(item);
+    itemIcon.style.backgroundPosition = `${(index % 4) * 100 / 3}% ${Math.floor(index / 4) * 100 / 3}%`;
+    itemIcon.dataset.item = item;
+    pickupAnimation?.cancel();
+  }
+  if (pickedUp && itemIcon.animate && !reducedMotion.matches) {
+    pickupAnimation?.cancel();
+    pickupAnimation = itemIcon.animate([
+      { transform: "scale(.65) rotate(-14deg)", opacity: .5 },
+      { transform: "scale(1.12) rotate(5deg)", opacity: 1, offset: .52 },
+      { transform: "scale(1) rotate(0)" },
+    ], { duration: 290, easing: "ease-out" });
+  }
+}
+
+const targets = document.querySelector("#item-targets");
+const use = document.querySelector("#item-use");
+let held = null;
+let target = 0;
+let targetKey = "";
+let pending = 0;
+function clearPocket() {
+  held = null;
+  target = pending = 0;
+  targetKey = "";
+  targets.replaceChildren();
+  pocket.hidden = true;
+  document.body.classList.remove("in-race");
+}
+
+function updatePocket(message) {
+  if (held?.serial !== message.serial) {
+    target = pending = 0;
+  }
+  pocket.hidden = false;
+  showItemIcon(message);
+  held = message;
+  document.body.classList.add("in-race");
+  const data = Object.hasOwn(items, message.item) ? items[message.item] : null;
+  const targeted = ["swap", "book"].includes(message.item);
+  const options = targeted ? message.targets : [];
+  const key = JSON.stringify(options);
+  if (key !== targetKey) {
+    targetKey = key;
+    if (!options.some(t => t.lane === target)) target = 0;
+    targets.replaceChildren(...options.map(t => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = "P" + t.lane + " " + t.name;
+      b.dataset.lane = t.lane;
+      b.addEventListener("click", () => {
+        target = t.lane;
+        updatePocket(held);
+      });
+      return b;
+    }));
+  }
+  for (const b of targets.children) b.setAttribute("aria-pressed", Number(b.dataset.lane) === target);
+  setText(document.querySelector("#item-title"), data?.[0] || "等待拾取");
+  setText(document.querySelector("#item-info"), data?.[1] || "经过金色问号箱自动拾取，新道具会替换旧道具。");
+  const lane = message.track ? message.track + " 道 · " : "";
+  setText(document.querySelector("#item-tag"), lane + (data ? "剩余 " + message.uses + " 次" : "随身道具"));
+  setText(document.querySelector("#item-effect"), message.status);
+  const special = ["void", "stop", "banner"].includes(message.item);
+  const speaker = message.item === "speaker";
+  const danger = Boolean(data) && !message.protected && !special && !speaker && message.red;
+  pocket.classList.toggle("danger", danger);
+  setText(document.querySelector("#item-warning"), message.protected || special
+    ? "效果生效后，红灯时也能行动。"
+    : speaker ? "红灯也能开音响，实际摆臂仍算动。"
+    : danger ? "红灯！现在使用会在动作结束后出局。" : "红灯使用普通道具会出局，选目标不算使用。");
+  const choose = targeted && !target;
+  use.disabled = !message.enabled || !data || choose || (pending !== 0 && pending === message.serial);
+  use.hidden = !data;
+  setText(use, choose ? (options.length ? "请先选对手" : "暂无可选对手") : data?.[2] || "等待拾取");
+}
+use.addEventListener("click", () => {
+  if (!held || use.disabled || state.socket?.readyState !== WebSocket.OPEN) return;
+  pending = held.serial;
+  use.disabled = true;
+  state.socket.send(JSON.stringify({ type: "item-use", serial: pending, target }));
+  const serial = pending;
+  setTimeout(() => {
+    if (held && pending === serial) {
+      pending = 0;
+      updatePocket(held);
+    }
+  }, 850);
+});
 const storedPhoneId = localStorage.getItem("red-light-runner-phone-id");
 const phoneId = storedPhoneId || crypto.randomUUID().replaceAll("-", "").slice(0, 24);
 localStorage.setItem("red-light-runner-phone-id", phoneId);
@@ -269,7 +403,11 @@ function connectSocket() {
       }
     } else if (message.type === "lobby-state") {
       handleLobbyState(message);
+      if (!message.matchStarted || message.matchFinished) clearPocket();
+    } else if (message.type === "item-state") {
+      updatePocket(message);
     } else if (message.type === "match-start") {
+      clearPocket();
       closeDemo();
       dismissJoinNotice();
       state.matchRunning = true;
@@ -277,6 +415,7 @@ function connectSocket() {
       state.finalRank = 0;
       renderPlayerChip();
     } else if (message.type === "match-end") {
+      clearPocket();
       handleMatchEnd(message);
     } else if (message.type === "lobby-full" && message.phoneId === phoneId) {
       dismissJoinNotice();
@@ -289,6 +428,7 @@ function connectSocket() {
     if (state.socket !== socket) return;
     state.helloRole = null;
     state.linkLost = true;
+    clearPocket();
     setConnection("正在重连", "error");
     dismissJoinNotice();
     renderPlayerChip();
@@ -433,7 +573,6 @@ function updateSensorStatus(now) {
     setText(elements.signal, "传感器无数据");
     return;
   }
-
   if (state.motionRateWindowAt === 0) {
     state.motionRateWindowAt = now;
     state.motionRateWindowCount = state.motionEventCount;
@@ -531,6 +670,33 @@ function stateContent(runState) {
       title: "检查体感权限",
       description: "当前未收到手机动作数据。请检查浏览器的体感权限，等待数据恢复。",
     };
+  }
+  if (state.matchRunning && held?.status && runState !== "idle") {
+    const status = held.status;
+    if (status === "已出局") {
+      return { code: "OUT / 已出局", title: "本局出局", description: "可以放下手机，等待本局结算。" };
+    }
+    if (status.startsWith("眩晕")) {
+      return { code: "被书本击中", title: status, description: "眩晕期间不能行动，红灯不计动作。恢复后请留意信号灯。" };
+    }
+    if (/^(时间冻结|发呆|失神|已暂停|滑退|摔倒)/.test(status)) {
+      const description = status.startsWith("失神") ? "角色会随机走停，红灯照常判罚。"
+        : status.startsWith("滑退") ? "正在后退，滑退时红灯免判。下一次遇到水潭也会免疫。"
+        : status.startsWith("摔倒") ? "香蕉皮摔倒期间算动，红灯超过容错时间会出局。"
+        : "暂时不能行动。恢复时请留意电脑信号灯。";
+      return { code: "比赛状态", title: status.split(" · ")[0], description };
+    }
+    if (status.startsWith("雷击")) {
+      return { code: "雷电持续中", title: status, description: "即使停止摆臂，雷击仍算动作。红灯累计超过 0.5 秒会出局。" };
+    }
+    if (held.protected) {
+      return { code: "自由行动", title: status, description: "红灯期间可以摆臂前进，倒计时结束后恢复正常判定。" };
+    }
+  }
+  if (state.matchRunning && held?.trip && runState !== "idle") {
+    return { ...labels[runState], description: held.returning
+      ? "返程中，继续按信号灯摆臂，跑回起点获胜。"
+      : "已进入折返赛。到对面完成一半，自动转身后跑回起点。" };
   }
   if (state.phoneReady && !state.matchRunning) {
     return {

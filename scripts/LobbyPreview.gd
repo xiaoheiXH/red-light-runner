@@ -3,17 +3,22 @@ extends Node3D
 ## A short demonstration on the existing course. The actors have no phone IDs,
 ## and never enter the match roster or share its timers or random sequence.
 const Runner = preload("res://scripts/Runner.gd")
+const Props = preload("res://scripts/RaceProps.gd")
+const District = preload("res://scripts/FuzhouScenery.gd")
 const Ranking = preload("res://scripts/MatchRanking.gd")
 const SKY_SHADER = preload("res://shaders/lobby_sky.gdshader")
 const LIGHTS := ["green", "warning", "red"]
 const GREEN_END := 3.6
-const RED_START := 4.9
-const CYCLE := 7.5
+const WARNING_SECONDS := 2.3
+const RED_START := GREEN_END + WARNING_SECONDS
+const CYCLE := RED_START + 2.6
 const HEAD_START := [0.9, 2.35, 0.15, 1.3]
 
 signal cue_changed(phase: String, foul: bool)
 
 var actors: Array[Node3D] = []
+var item_mode := false
+var preview_crates: Array[Node3D] = []
 var course: Node3D
 var camera := Camera3D.new()
 var doll: Node3D
@@ -28,7 +33,7 @@ var looping := false
 
 func setup(track: Node3D, colors: Array) -> void:
 	course = track
-	doll = course.get_node("WoodDoll")
+	doll = course.doll
 	original_doll = doll.transform
 	original_msaa = get_viewport().msaa_3d
 	for child in course.get_children():
@@ -85,7 +90,7 @@ func begin() -> void:
 	get_viewport().msaa_3d = maxi(original_msaa, Viewport.MSAA_4X) as Viewport.MSAA
 	for label in signs:
 		label.visible = false
-	doll.position.y = 3.35
+	doll.position = Vector3(0.0, 3.35, course.FINISH_Z - 6.2)
 	doll.scale = Vector3.ONE * 1.45
 	looping = false
 	_reset_actors()
@@ -118,6 +123,27 @@ func _reset_actors() -> void:
 			mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 		actor.update_runner(0.0, true, course.FINISH_Z)
 		actor.animation_player.seek(0.115 * actor.lane_index, true)
+
+
+func _show_campus_drops() -> void:
+	# Keep the demonstration independent from the race RNG, pickups and players.
+	if not item_mode or course.map_index != District.Map.ZHICHENG:
+		for crate in preview_crates:
+			crate.visible = false
+		return
+	if preview_crates.is_empty():
+		for i in 4:
+			var crate := Props.create("box", true)
+			preview_crates.append(crate)
+			add_child(crate)
+	for i in preview_crates.size():
+		var age := fposmod(elapsed - i, 4.0)
+		var crate := preview_crates[i]
+		var track: int = [2, 0, 3, 1][i]
+		crate.position.x = course.LANE_X[track]
+		crate.position.z = -1.2 - (elapsed - age) * 0.82 - [4.6, 1.8, 6.0, 2.2][i]
+		crate.visible = elapsed >= i and actors[track].position.z > crate.position.z + 0.3
+		Props.place_crate(crate, elapsed, age / Props.FALL_TIME)
 
 
 func advance(delta: float) -> void:
@@ -153,10 +179,9 @@ func advance(delta: float) -> void:
 		if resuming and actor.current_animation == Runner.ANIM_RUN:
 			actor.animation_player.seek(0.115 * actor.lane_index, true)
 
-	var turn := smoothstep(GREEN_END, RED_START, t)
-	if elapsed >= CYCLE:
-		turn += 1.0 - smoothstep(0.0, 0.45, t)
-	doll.rotation.y = PI * (1.0 - turn)
+	var phase_time := t - GREEN_END if phase == 1 else t
+	_show_campus_drops()
+	course.pose_doll(LIGHTS[phase], phase_time, WARNING_SECONDS, elapsed >= CYCLE)
 	# Dolly with the pack, keeping all four lanes clear of both side panels.
 	var z: float = actors[0].position.z + HEAD_START[0]
 	var sway := 0.48 * sin(elapsed * TAU / (CYCLE * 2.0))

@@ -34,3 +34,12 @@ certificates/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Optional user-provided audio, codecs and exported runtime
+/local-audio/*
+!/local-audio/.gdignore
+/音响歌单/*
+!/音响歌单/.gdignore
+!/音响歌单/放歌说明.txt
+/runtime/
+**/mobile-certs/

@@ -8,6 +8,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <title>一二三木头人 · 手机动作检测</title>
+    <link rel="preload" as="image" href="/item-icons.png">
     <link rel="stylesheet" href="/mobile.css">
     <link rel="stylesheet" href="/phone.css">
   </head>
@@ -60,7 +61,28 @@
               </span>
             </div>
             <button class="primary-button" id="calibrate-button" type="button">校准并开始检测</button>
+            <div class="sensitivity">
+              <label for="sensitivity">摇晃灵敏度 <output id="gain" for="sensitivity">100%</output></label>
+              <input id="sensitivity" type="range" min="60" max="180" step="5" value="100" aria-describedby="gain-tip">
+              <button type="button" id="gain-reset">重置</button>
+              <small id="gain-tip">轻摆没反应就调高，容易误判就调低。</small>
+            </div>
           </div>
+        </section>
+        <section class="pocket" id="pocket" aria-labelledby="item-title" hidden>
+          <div class="pocket-heading">
+            <span id="item-tag">随身道具</span><span id="item-effect" role="status"></span>
+          </div>
+          <div class="item-summary">
+            <div class="item-art" aria-hidden="true"><span id="item-icon"></span></div>
+            <div class="item-copy">
+              <h2 id="item-title" aria-live="polite"></h2>
+              <p id="item-info"></p>
+            </div>
+          </div>
+          <div id="item-targets" role="group" aria-label="选择道具目标"></div>
+          <button type="button" class="primary-button" id="item-use" disabled>等待拾取</button>
+          <small id="item-warning"></small>
         </section>
         <section class="guide" aria-labelledby="guide-title">
           <div class="guide-heading">
@@ -141,6 +163,7 @@
           <p><b>绿灯起跑</b>保持同一握法，原地自然摆臂，持续约 0.5 秒。不要只转动手腕。</p>
           <p><b>黄灯准备停</b>红灯亮起前收住动作。每次红灯累计动作超过 0.5 秒出局。</p>
           <p><b>道具模式</b>踩刺会跺脚，消耗红灯容错时间，但不会直接出局。酒桶在赛道外停 3 秒才滚动，撞桶出局。</p>
+          <p><b>至诚学院</b>没有尖刺和酒桶。道具赛全场每秒掉落 1 个问号箱，随机落在一条有选手的赛道前方。纯净赛不掉道具。</p>
         </div>
       </div>
     </dialog>

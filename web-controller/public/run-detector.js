@@ -21,7 +21,12 @@ export class RunningDetector {
     this.stopRhythmTimeoutMs = options.stopRhythmTimeoutMs ?? 1700;
     this.minPeriodSeconds = options.minPeriodSeconds ?? 0.45;
     this.maxPeriodSeconds = options.maxPeriodSeconds ?? 1.35;
+    this.setSensitivity(options.sensitivity ?? 1);
     this.reset();
+  }
+
+  setSensitivity(gain) {
+    this.gain = Number.isFinite(gain) ? Math.max(0.6, Math.min(1.8, gain)) : 1;
   }
 
   reset() {
@@ -174,9 +179,17 @@ export class RunningDetector {
     const recentWindowMs = 150;
     const recent = this.samples.filter((sample) => now - sample.t <= recentWindowMs);
     const recentMotionRms = rms(recent.map((sample) => sample.motion));
-    const recentAngularRms = rms(recent.map((sample) => sample.angular));
-    const recentDeltaMotionRms = rms(recent.map((sample) => sample.deltaMotion));
+    // Scale the evidence at analysis time. Retain gravity calibration and a
+    // consistent sample history when a player adjusts the slider mid-session.
+    const recentAngularRms = this.gain * rms(recent.map((sample) => sample.angular));
+    const recentDeltaMotionRms = this.gain * rms(recent.map((sample) => sample.deltaMotion));
+    // A weak or absent gyro must not cancel a clear, periodic arm swing.
+    // Normalize by the actual sample rate (different on 30/60/100 Hz phones).
+    const hz = recent.length > 1 ? 1000 * (recent.length - 1) / (recent.at(-1).t - recent[0].t) : 0;
+    const linearSwing = (this.gain > 1 || recentAngularRms < 1)
+      && this.gain * recentMotionRms >= 0.86 && recentDeltaMotionRms * hz > 5;
     const still = recent.length >= 3
+      && !linearSwing
       && recentDeltaMotionRms < 0.64
       && recentAngularRms < 28.0;
     const broadStopQuiet = recent.length >= 3
@@ -207,8 +220,8 @@ export class RunningDetector {
       const angularSeries = resample(windowSamples, "angular", 50);
       const motionPeriodic = bestPeriodicity(motionSeries, 50, this);
       const angularPeriodic = bestPeriodicity(angularSeries, 50, this);
-      motionRms = rms(motionSeries);
-      angularRms = rms(angularSeries);
+      motionRms = this.gain * rms(motionSeries);
+      angularRms = this.gain * rms(angularSeries);
       const motionCorrelation = Math.max(0, motionPeriodic.correlation);
       const angularCorrelation = Math.max(0, angularPeriodic.correlation);
       periodicity = motionCorrelation * 0.65 + angularCorrelation * 0.35;
@@ -221,7 +234,8 @@ export class RunningDetector {
       periodic = (
         (motionCorrelation >= 0.34 || angularCorrelation >= 0.4)
         && motionRms >= 0.5
-        && (angularRms >= 4 || motionRms >= 1.2)
+        && (angularRms >= 4 || motionRms >= 1.2
+          || (angularRms < 1 && motionRms >= 0.68 && motionCorrelation >= 0.55))
       );
       this.snapshotData.confidence = clamp01(
         periodicity * 0.58
@@ -243,7 +257,7 @@ export class RunningDetector {
       const stopAngularSeries = resample(stopWindowSamples, "angular", 50);
       const stopMotionPeriodic = bestPeriodicity(stopMotionSeries, 50, this);
       const stopAngularPeriodic = bestPeriodicity(stopAngularSeries, 50, this);
-      const stopRawMotionRms = rms(stopWindowSamples.map((sample) => sample.motion));
+      const stopRawMotionRms = this.gain * rms(stopWindowSamples.map((sample) => sample.motion));
       recentRhythm = (
         (
           stopMotionPeriodic.correlation >= 0.28

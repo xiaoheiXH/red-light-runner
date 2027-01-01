@@ -16,6 +16,10 @@ const SHATTER_GRAVITY := 9.2
 const OBSTACLE_HIT_DURATION := 1.1
 
 var lane_index := 0
+# lane_index and phone identity never change. track_index is the physical path.
+var track_index := 0
+var round_trip := false
+var returning := false
 var accent_color := Color("4ce58a")
 var start_position := Vector3.ZERO
 var current_speed := 0.0
@@ -33,6 +37,13 @@ var stun_reason := ""
 var final_rank := 0
 var participating := false
 var obstacle_stun_timer := 0.0
+const FALL_DURATION := 1.5
+const WATER_SLIDE := 1.5
+var fall_left := 0.0
+var water_slide := false
+var speed_factor := 1.0
+var autopilot := false
+var auto_run := false
 
 var visual_root: Node3D
 var robot_root: Node3D
@@ -49,6 +60,7 @@ var name_label: Label3D
 
 func setup(index: int, color: Color, lane_x: float, start_z: float) -> void:
 	lane_index = index
+	track_index = index
 	accent_color = color
 	shatter_rng.seed = 20261223 + index * 7919
 	start_position = Vector3(lane_x, 0.15, start_z)
@@ -347,6 +359,7 @@ func set_phone_online(value: bool) -> void:
 func stun(reason := "disconnected") -> void:
 	if finished or eliminated:
 		return
+	clear_fall()
 	stunned = true
 	obstacle_stun_timer = 0.0
 	stun_reason = reason
@@ -377,6 +390,15 @@ func _restore_default_visuals() -> void:
 
 
 func reset_runner(round_time_value := 0.0) -> void:
+	track_index = lane_index
+	round_trip = false
+	set_returning(false)
+	visual_root.scale = Vector3.ONE
+	clear_fall()
+	process_mode = PROCESS_MODE_INHERIT
+	speed_factor = 1.0
+	autopilot = false
+	auto_run = false
 	_clear_death_shatter()
 	position = start_position
 	current_speed = 0.0
@@ -419,6 +441,7 @@ func eliminate(reason := "foul") -> void:
 	name_label.modulate = Color("ff6670")
 	visual_root.rotation = Vector3.ZERO
 	_shatter_robot()
+	clear_fall()
 
 
 func _shatter_robot() -> void:
@@ -538,7 +561,7 @@ func show_final_rank(rank_value: int) -> void:
 
 
 func apply_obstacle_hit() -> void:
-	if eliminated or finished or stunned or obstacle_stun_timer > 0.0:
+	if eliminated or finished or stunned or obstacle_stun_timer > 0.0 or fall_left > 0.0:
 		return
 	obstacle_stun_timer = OBSTACLE_HIT_DURATION
 	current_speed = 0.0
@@ -555,12 +578,75 @@ func _finish_obstacle_hit() -> void:
 	set_connected(connected)
 
 
+func slip(water: bool) -> void:
+	if eliminated or stunned or finished or fall_left > 0.0:
+		return
+	obstacle_stun_timer = 0.0
+	current_speed = 0.0
+	visual_root.rotation = Vector3.ZERO
+	visual_root.position = Vector3.ZERO
+	water_slide = water
+	fall_left = FALL_DURATION
+	_play_animation(ANIM_RUN, 0.8, true)
+
+
+func clear_fall() -> void:
+	if fall_left > 0.0 or water_slide:
+		robot_root.rotation = Vector3(0, PI, 0)
+		robot_root.position = Vector3(0, 0.025, 0)
+	fall_left = 0.0
+	water_slide = false
+
+
+func _slide(delta: float, finish_z: float) -> void:
+	var old := FALL_DURATION - fall_left
+	var t := minf(FALL_DURATION, old + delta)
+	if water_slide:
+		var distance := WATER_SLIDE * (smoothstep(0.0, 1.1, t) - smoothstep(0.0, 1.1, old))
+		retreat(distance, finish_z)
+	# Feet shoot forward, then the shoulders roll back and the knees tuck to recover.
+	var angle := smoothstep(0.0, 0.38, t) * (1.0 - smoothstep(0.91, FALL_DURATION, t))
+	robot_root.rotation.x = -angle * 1.37
+	robot_root.rotation.z = sin(7.0 * t) * angle * 0.19
+	robot_root.position.y = 0.025 + 0.53 * angle + 0.39 * sin(PI * minf(t / 0.48, 1.0))
+	robot_root.position.z = -1.04 * angle
+	animation_player.speed_scale = 0.0 if t > 0.35 and t < 1.04 else 0.95
+	if t >= FALL_DURATION - 0.00001:
+		clear_fall()
+		_play_animation(ANIM_IDLE)
+	else:
+		fall_left = FALL_DURATION - t
+
+
+func set_returning(value: bool) -> void:
+	returning = value
+	rotation.y = PI if value else 0.0
+
+
+func retreat(distance: float, finish_z: float) -> void:
+	# Holding the turn line prevents oscillating between legs in a typhoon.
+	if returning:
+		position.z = maxf(finish_z, position.z - distance)
+	else:
+		position.z = minf(start_position.z, position.z + distance)
+
+
+func _advance(distance: float, finish_z: float) -> void:
+	if returning:
+		position.z = minf(start_position.z, position.z + distance)
+	else:
+		position.z = maxf(finish_z, position.z - distance)
+
+
 func update_runner(delta: float, can_move: bool, finish_z: float) -> void:
 	if eliminated:
 		current_speed = move_toward(current_speed, 0.0, DECELERATION * delta)
 		if current_speed > 0.005:
-			position.z = maxf(finish_z, position.z - current_speed * delta)
+			_advance(current_speed * delta, finish_z)
 		_update_shatter_fragments(delta)
+		return
+	if fall_left > 0:
+		_slide(delta, finish_z)
 		return
 	if obstacle_stun_timer > 0.0:
 		obstacle_stun_timer -= delta
@@ -577,11 +663,11 @@ func update_runner(delta: float, can_move: bool, finish_z: float) -> void:
 	if stunned:
 		current_speed = move_toward(current_speed, 0.0, DECELERATION * delta)
 		if current_speed > 0.005:
-			position.z = maxf(finish_z, position.z - current_speed * delta)
+			_advance(current_speed * delta, finish_z)
 		_animate_stunned(delta)
 		return
 	var should_move := (
-		(connected and phone_running or debug_running)
+		input_active()
 		and can_move
 		and participating
 		and not eliminated
@@ -589,11 +675,11 @@ func update_runner(delta: float, can_move: bool, finish_z: float) -> void:
 	)
 	if not should_move and not connected:
 		phone_running = false
-	var target_speed := MAX_SPEED if should_move else 0.0
+	var target_speed := MAX_SPEED * speed_factor if should_move else 0.0
 	var rate := ACCELERATION if target_speed > current_speed else DECELERATION
 	current_speed = move_toward(current_speed, target_speed, rate * delta)
 	if current_speed > 0.005:
-		position.z = maxf(finish_z, position.z - current_speed * delta)
+		_advance(current_speed * delta, finish_z)
 	_animate_runner(delta)
 
 
@@ -619,8 +705,23 @@ func _animate_runner(delta: float) -> void:
 
 
 func get_progress(start_z: float, finish_z: float) -> float:
-	return clampf((start_z - position.z) / (start_z - finish_z), 0.0, 1.0)
+	var outbound := clampf((start_z - position.z) / (start_z - finish_z), 0.0, 1.0)
+	if not round_trip:
+		return outbound
+	return 1.0 - outbound * 0.5 if returning else outbound * 0.5
+
+
+func z_for_progress(progress: float, finish_z: float) -> float:
+	var leg := 1.0 - absf(progress * 2.0 - 1.0) if round_trip else progress
+	return lerpf(start_position.z, finish_z, leg)
+
+
+func place_at_progress(progress: float, finish_z: float) -> void:
+	set_returning(round_trip and progress >= 0.5)
+	position.z = z_for_progress(progress, finish_z)
 
 
 func input_active() -> bool:
+	if autopilot:
+		return auto_run
 	return (connected and phone_running) or debug_running

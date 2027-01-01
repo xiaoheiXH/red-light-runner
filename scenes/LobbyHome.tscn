@@ -69,6 +69,16 @@ offset_top = -52.0
 offset_right = 298.0
 offset_bottom = 227.0
 
+[node name="Maps" type="HBoxContainer" parent="."]
+layout_mode = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -398.0
+offset_top = 29.0
+offset_right = -30.0
+offset_bottom = 82.0
+theme_override_constants/separation = 6
+
 [node name="Join" type="Control" parent="."]
 layout_mode = 1
 anchor_left = 1.0
